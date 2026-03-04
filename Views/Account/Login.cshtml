@@ -1,0 +1,315 @@
+﻿@using ERPv1.Models
+@model ERPv1.Models.LoginDTO
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login | INVI ERP PRO</title>
+
+    <link rel="shortcut icon" href="~/favicon.ico" type="image/x-icon" />
+    <link rel="icon" href="~/favicon.ico" type="image/x-icon" />
+	
+    <link rel="stylesheet" href="~/lib/inter-font/inter.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <style>
+        :root {
+            --primary-bg: #6366f1;
+            --secondary-bg: #a855f7;
+            --accent-color: #ec4899;
+            --enterprise-dark: #1e293b;
+        }
+
+        body {
+            height: 100vh;
+            margin: 0;
+            background: #ffffff;
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow: hidden;
+        }
+
+        .login-container {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+        }
+
+        /* LEFT SIDE: ENTERPRISE BRANDING */
+        .brand-side {
+            flex: 1.4;
+            background: linear-gradient(135deg, var(--primary-bg) 0%, var(--secondary-bg) 50%, var(--accent-color) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 80px;
+            color: #fff;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* LEFT-TO-RIGHT CAROUSEL ANIMATION */
+        .carousel-item {
+            transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+        }
+
+        .carousel-item-next.carousel-item-start, .carousel-item-prev.carousel-item-end {
+            transform: translateX(0);
+        }
+
+        .active.carousel-item-start {
+            transform: translateX(100%);
+        }
+
+        .active.carousel-item-end {
+            transform: translateX(-100%);
+        }
+
+        .brand-logo {
+            width: 48px;
+            height: 48px;
+            background: #fff;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--primary-bg);
+            margin-bottom: 2.5rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .brand-side h1 {
+            font-size: 2.4rem;
+            font-weight: 700;
+            letter-spacing: -1.2px;
+            line-height: 1.1;
+            margin-bottom: 20px;
+        }
+
+        .brand-side p {
+            font-size: 0.9rem;
+            font-weight: 400;
+            opacity: 0.85;
+            max-width: 460px;
+            line-height: 1.6;
+        }
+
+        /* FEATURE GRID */
+        .feature-tag {
+            font-size: 0.68rem !important;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(10px);
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            transition: all 0.3s ease;
+        }
+
+            .feature-tag:hover {
+                background: rgba(255, 255, 255, 0.2);
+                transform: translateY(-2px);
+            }
+
+        /* RIGHT SIDE: LOGIN FORM */
+        .form-side {
+            flex: 1;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 330px;
+        }
+
+            .login-card h2 {
+                font-size: 1.4rem;
+                font-weight: 700;
+                color: var(--enterprise-dark);
+                margin-bottom: 8px;
+            }
+
+        .fy-badge {
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: #94a3b8;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .form-control, .form-select {
+            border: 1px solid #e2e8f0;
+            padding: 10px 12px;
+            background: #f8fafc;
+            font-size: 0.82rem;
+            font-weight: 500;
+            border-radius: 8px;
+            color: var(--enterprise-dark);
+        }
+
+            .form-control:focus, .form-select:focus {
+                background: #fff;
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+                border-color: var(--primary-bg);
+            }
+
+        .btn-login {
+            background: var(--primary-bg);
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: white;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+            letter-spacing: 0.5px;
+        }
+
+            .btn-login:hover {
+                background: #4f46e5;
+                transform: translateY(-1px);
+                box-shadow: 0 10px 20px rgba(99, 102, 241, 0.2);
+            }
+
+        .footer-text {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            margin-top: 50px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-container">
+        <div class="brand-side d-none d-lg-flex">
+            <div class="brand-logo">IN</div>
+
+            <div id="loginCarousel" class="carousel slide" data-bs-ride="carousel">
+                <div class="carousel-inner">
+                    <div class="carousel-item active" data-bs-interval="4000">
+                        <h1>Lightning Speed <br />Billing Generation.</h1>
+                        <p>Generate Invoice under 30 seconds. Accuracy meets extreme efficiency in your daily workflow.</p>
+                    </div>
+                    <div class="carousel-item" data-bs-interval="4000">
+                        <h1>Full Control <br />Enterprise Management.</h1>
+                        <p>Monitor your entire stock ledger, outstanding balances, and financial health from one central high-performance dashboard.</p>
+                    </div>
+                    <div class="carousel-item" data-bs-interval="4000">
+                        <h1>POS Experience <br />Simple & Intuitive.</h1>
+                        <p>Designed with a "Point of Sale" philosophy. Easy to use for operators, yet powerful enough for complex enterprise needs.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-5 pt-3">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="feature-tag">
+                            <i class="bi bi-cpu-fill me-2 opacity-75"></i> FULL CONTROL
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="feature-tag">
+                            <i class="bi bi-lightning-charge-fill me-2 opacity-75"></i> LIGHTNING SPEED
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="feature-tag">
+                            <i class="bi bi-hand-index-thumb-fill me-2 opacity-75"></i> EASY TO USE
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="feature-tag">
+                            <i class="bi bi-cart-check-fill me-2 opacity-75"></i> POS LIKE BILLING
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 opacity-50 d-flex align-items-center" style="font-size: 0.65rem; letter-spacing: 1.5px;">
+                    <div class="bg-white me-2" style="height: 1px; width: 20px;"></div>
+                    2026 ENTERPRISE EDITION PRE-CONFIGURED
+                </div>
+            </div>
+        </div>
+
+        <div class="form-side">
+            <div class="login-card">
+                <div class="mb-5">
+                    <h2>Workstation Login</h2>
+                    <p style="font-size: 0.8rem; color: #64748b;">Enter your credentials to continue</p>
+                </div>
+
+                <form asp-action="Login" method="post">
+                    <div class="mb-3">
+                        <label class="fy-badge">Working Session</label>
+                        <select asp-for="SelectedFYID" class="form-select">
+                            @if (ViewBag.FinancialYears != null)
+                            {
+                                foreach (var fy in (List<FinancialYear>)ViewBag.FinancialYears)
+                                {
+                                    <option value="@fy.FYID">FY @fy.Code @(fy.IsActive ? "(Active)" : "")</option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="fy-badge">Username / ID</label>
+                        <input asp-for="Username" class="form-control" placeholder="Enter username" required autofocus autocomplete="off" />
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="fy-badge">Security Password</label>
+                        <input asp-for="Password" type="password" class="form-control" placeholder="••••••••" required />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-login w-100">
+                        INITIALIZE DASHBOARD <i class="bi bi-arrow-right-short ms-1"></i>
+                    </button>
+
+                    @if (ViewBag.Error != null)
+                    {
+                        <div class="alert alert-danger border-0 mt-3 p-2 text-center rounded-3" style="font-size: 0.72rem;">
+                            <i class="bi bi-exclamation-circle me-1"></i> @ViewBag.Error
+                        </div>
+                    }
+                </form>
+
+                <div class="footer-text">
+                    <p class="mb-1 fw-bold text-dark" style="letter-spacing: 1px;">© 2026 ALL RIGHTS RESERVED</p>
+                    <div class="d-flex justify-content-center align-items-center gap-2">
+                        <span class="opacity-50">Support:</span>
+                        <a href="tel:+917001185299" class="text-decoration-none fw-bold" style="color: var(--primary-bg);">
+                            <i class="bi bi-headset me-1"></i> +91 7001185299
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+	<script src="~/jquery/jquery.min.js"></script>
+	<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+	<script src="~/lib/jquery-validation/dist/jquery.validate.js"></script>
+	<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

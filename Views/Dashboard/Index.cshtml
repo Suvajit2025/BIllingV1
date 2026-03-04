@@ -1,0 +1,354 @@
+﻿@using System.Data
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Shop Dashboard";
+
+    // Logic remains untouched as per request
+    decimal today = Convert.ToDecimal(ViewBag.TodaySales ?? 0);
+    decimal yesterday = Convert.ToDecimal(ViewBag.YesterdaySales ?? 0);
+    decimal changePercent = Convert.ToDecimal(ViewBag.SalesChangePercent ?? 0);
+    decimal avgBill = Convert.ToDecimal(ViewBag.AvgBillValue ?? 0);
+    decimal stockValue = Convert.ToDecimal(ViewBag.StockValuation ?? 0);
+
+    bool isUp = changePercent >= 0;
+    string trendColor = isUp ? "text-success" : "text-danger";
+    string trendIcon = isUp ? "bi-arrow-up-short" : "bi-arrow-down-short";
+
+    int lowStockCount = ViewBag.StockAlerts != null
+        ? ((System.Data.DataTable)ViewBag.StockAlerts).Rows.Count
+        : 0;
+}
+
+<style>
+    /* --- 1. Variables & Base --- */
+    :root {
+        --dash-bg: #f4f7fe;
+        --card-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        --accent-indigo: #4318FF;
+        --slate-700: #2b3674;
+        --slate-400: #a3aed0;
+    }
+
+    body {
+        background-color: var(--dash-bg);
+        font-family: 'Inter', -apple-system, sans-serif;
+        color: var(--slate-700);
+    }
+
+    /* --- 2. Enhanced Card Styling --- */
+    .modern-card {
+        background: #ffffff;
+        border: none;
+        border-radius: 20px;
+        box-shadow: var(--card-shadow);
+        transition: transform 0.2s ease;
+    }
+
+        .modern-card:hover {
+            transform: translateY(-5px);
+        }
+
+    /* --- 3. Typography Hierarchy --- */
+    .label-tiny {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--slate-400);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .value-main {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: var(--slate-700);
+    }
+
+    .value-sub {
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    /* --- 4. Shortcut Tiles --- */
+    .shortcut-tile {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 1.5rem;
+        transition: all 0.3s ease;
+    }
+
+        .shortcut-tile:hover {
+            background: var(--accent-indigo);
+            border-color: var(--accent-indigo);
+        }
+
+            .shortcut-tile:hover * {
+                color: #fff !important;
+            }
+
+    /* --- 5. Data Tables --- */
+    .table-mod {
+        margin-bottom: 0;
+    }
+
+        .table-mod thead th {
+            background-color: #f8fafc;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--slate-400);
+            border-top: none;
+            padding: 15px 20px;
+        }
+
+        .table-mod tbody td {
+            padding: 12px 20px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9rem;
+        }
+
+    /* --- 6. Icon Accents --- */
+    .icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f4f7fe;
+    }
+</style>
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex align-items-center justify-content-between mb-2 px-2">
+        <div>
+            <h5 class="fw-bold mb-1">Business Overview</h5>
+            <span class="text-muted small">Live operational metrics and stock insights</span>
+        </div>
+        <div class="text-muted small">
+            <i class="bi bi-calendar3 me-1"></i> @DateTime.Now.ToString("dd MMM, yyyy")
+        </div>
+    </div>
+
+    <div class="row g-4 mb-2">
+        <div class="col-xl-3 col-md-6">
+            <div class="card modern-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="icon-box me-3 text-primary">
+                        <i class="bi bi-currency-rupee fs-4"></i>
+                    </div>
+                    <div>
+                        <p class="label-tiny mb-1">Today Sales</p>
+                        <h3 class="value-main mb-0">₹@today.ToString("N0")</h3>
+                        <span class="value-sub @trendColor">
+                            <i class="bi @trendIcon"></i> @Math.Abs(changePercent).ToString("0.##")%
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card modern-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="icon-box me-3 text-success">
+                        <i class="bi bi-receipt fs-4"></i>
+                    </div>
+                    <div>
+                        <p class="label-tiny mb-1">Total Bills</p>
+                        <h3 class="value-main mb-0">@ViewBag.BillCount</h3>
+                        <span class="value-sub text-muted">Transactions Today</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card modern-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="icon-box me-3 text-info">
+                        <i class="bi bi-lightning-charge fs-4"></i>
+                    </div>
+                    <div>
+                        <p class="label-tiny mb-1">Avg Ticket</p>
+                        <h3 class="value-main mb-0">₹@avgBill.ToString("N0")</h3>
+                        <span class="value-sub text-muted">Value / Bill</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card modern-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="icon-box me-3 text-dark">
+                        <i class="bi bi-archive fs-4"></i>
+                    </div>
+                    <div>
+                        <p class="label-tiny mb-1">Stock Value</p>
+                        <h3 class="value-main mb-0">₹@stockValue.ToString("N0")</h3>
+                        <span class="value-sub text-muted">On-hand Assets</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="card modern-card p-4">
+                <h6 class="label-tiny mb-2"><i class="bi bi-lightning-fill text-warning me-2"></i>Quick Operations</h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <a href="/Billing/Index?type=Sales" class="text-decoration-none">
+                            <div class="shortcut-tile text-center">
+                                <i class="bi bi-cart-plus fs-2 text-primary"></i>
+                                <div class="fw-bold mt-2">New Sale</div>
+                                <code class="small text-muted">Press F2</code>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-md-4">
+                        <a href="/Billing/Index?type=Purchase" class="text-decoration-none">
+                            <div class="shortcut-tile text-center">
+                                <i class="bi bi-truck fs-2 text-success"></i>
+                                <div class="fw-bold mt-2">Purchase</div>
+                                <code class="small text-muted">Press F3</code>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-md-4">
+                        <a href="/Product/Index?type=Goods" class="text-decoration-none">
+                            <div class="shortcut-tile text-center">
+                                <i class="bi bi-box-seam fs-2 text-secondary"></i>
+                                <div class="fw-bold mt-2">Inventory</div>
+                                <code class="small text-muted">Press F4</code>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-2">
+        <div class="col-lg-6">
+            <div class="card modern-card h-100 overflow-hidden">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="mb-0 fw-bold">🔥 Top Selling (7D)</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-mod table-hover">
+                        <thead>
+                            <tr>
+                                <th>Product Name</th>
+                                <th class="text-end">Qty Sold</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (ViewBag.FastMoving != null)
+                            {
+                                foreach (DataRow row in ((DataTable)ViewBag.FastMoving).Rows)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@row["ProductName"]</td>
+                                        <td class="text-end fw-bold text-primary">@row["SoldQty"]</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card modern-card h-100 overflow-hidden">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="mb-0 fw-bold">💤 Non-Moving (30D)</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-mod table-hover">
+                        <thead>
+                            <tr>
+                                <th>Product Name</th>
+                                <th class="text-end">Last Sale</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (ViewBag.DeadStock != null)
+                            {
+                                foreach (DataRow row in ((DataTable)ViewBag.DeadStock).Rows)
+                                {
+                                    <tr>
+                                        <td>@row["ProductName"]</td>
+                                        <td class="text-end text-muted">
+                                            @(row["LastSaleDate"] == DBNull.Value
+                                                                                ? "No Record"
+                                                                                : Convert.ToDateTime(row["LastSaleDate"]).ToString("dd MMM yyyy"))
+                                </td>
+                            </tr>
+                                                        }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card modern-card border-start border-danger border-4 overflow-hidden">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                    <h6 class="mb-0 fw-bold text-danger">⚠️ Low Stock Alerts</h6>
+                    <span class="badge bg-danger">@lowStockCount Items</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-mod mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-end">Current Stock Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (ViewBag.StockAlerts != null)
+                            {
+                                foreach (DataRow row in ((DataTable)ViewBag.StockAlerts).Rows)
+                                {
+                                    int stock = Convert.ToInt32(row["CurrentStock"]);
+                                    int conversion = Convert.ToInt32(row["ConversionFactor"]);
+                                    int caseQty = conversion > 0 ? stock / conversion : 0;
+                                    int unitQty = conversion > 0 ? stock % conversion : stock;
+
+                                    <tr>
+                                        <td class="fw-medium">@row["ProductName"]</td>
+                                        <td class="text-end">
+                                            <span class="badge bg-light text-danger border border-danger px-3">
+                                                @caseQty Cs + @unitQty Pcs
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("keydown", function (e) {
+            const keys = { "F2": "/Billing/Index?type=Sales", "F3": "/Billing/Index?type=Purchase", "F4": "/Product/Index?type=Goods" };
+            if (keys[e.key]) {
+                e.preventDefault();
+                window.location.href = keys[e.key];
+            }
+        });
+    </script>
+}

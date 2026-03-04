@@ -1,0 +1,32 @@
+{
+  "Subscription": {
+    "LicenseKey": "INVI-ERP-2026-X99-PRO",
+    "ExpiryDate": "2026-03-31",
+    "IsActive": true,
+    "WarningDays": "7",
+    "SupportContact": "+91-7001185299"
+  },
+  "CompanyProfile": {
+    "CompanyName": "Paul And Company",
+    "GSTIN": "16ABBFP4052D1ZN",
+    "Address": "panichowki bazar,kailashahar unakoti tripura",
+    "Telephone": "8910786211",
+    "Email": "",
+    "State": "Tripura",
+    "StateCode": "16"
+  },
+  "FinancialYears": [
+    
+    {
+      "FYID": 1,
+      "Code": "2026-27",
+      "StartDate": "2026-04-01",
+      "EndDate": "2027-03-31",
+      "IsActive": true
+    }
+  ],
+  "DocPrefix": {
+    "TaxInvoice": "PC/INV/2026-27/",
+    "Purchase": "PC/PUR/2026-27/"
+  }
+}

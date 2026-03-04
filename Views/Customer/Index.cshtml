@@ -1,0 +1,534 @@
+﻿@using System.Data
+@model ERPv1.Models.CustomerDTO
+@{
+    Layout = "_Layout";
+    string activeType = ViewBag.ActiveType ?? "Customer";
+    ViewData["Title"] = activeType + " Master";
+    var customerList = (DataTable)ViewBag.CustomerList;
+
+    // Theme Variables to match your Dashboard
+    string accentColor = "#6366f1"; // Default Indigo
+    if (activeType == "Supplier") { accentColor = "#f59e0b"; }
+    else if (activeType == "Manufacturer") { accentColor = "#ef4444"; }
+}
+
+<style>
+    :root {
+        --glass-white: rgba(255, 255, 255, 0.85);
+        --border-color: #e2e8f0;
+        --indigo-accent: @accentColor;
+        --slate-dark: #1e293b;
+    }
+
+    body {
+        background-color: #f8fafc;
+        font-family: 'Inter', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* GLASS CARDS */
+    .modern-card {
+        background: var(--glass-white);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        backdrop-filter: blur(10px);
+    }
+
+    /* SMALL SHARP TYPOGRAPHY */
+    .label-tiny {
+        font-size: 0.62rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: #94a3b8;
+        margin-bottom: 2px;
+    }
+
+    .value-main {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--slate-dark);
+        letter-spacing: -0.5px;
+    }
+
+    /* TABLE POLISH MAPPED FROM DASHBOARD */
+    .table-mod thead th {
+        font-size: 0.6rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #94a3b8;
+        border-top: none;
+        letter-spacing: 0.8px;
+        padding: 12px 10px;
+        background: #fcfdfe;
+    }
+
+    .table-mod td {
+        font-size: 0.78rem;
+        font-weight: 400;
+        color: #334155;
+        padding: 12px 10px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    /* ACTION BUTTONS */
+    .btn-action {
+        padding: 4px 12px;
+        font-size: 0.65rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        border-radius: 6px;
+        transition: all 0.2s;
+    }
+
+    /* CUSTOM SEARCH BOX */
+    .dataTables_filter input {
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.75rem;
+        outline: none;
+        background: white;
+    }
+    /* MODAL TYPOGRAPHY POLISH */
+    #entryModal .form-control,
+    #entryModal .form-select {
+        font-size: 0.75rem; /* Thinner font size */
+        font-weight: 400;
+        padding: 0.4rem 0.75rem;
+        border-radius: 6px;
+        color: var(--slate-dark);
+        border: 1px solid var(--border-color);
+    }
+
+    #entryModal textarea.form-control {
+        font-size: 0.72rem;
+        line-height: 1.4;
+    }
+
+    /* Small Adjustments for Sectioning */
+    .modal-body .row {
+        --bs-gutter-y: 0.75rem; /* Tighter vertical spacing */
+    }
+
+    /* Target the label precisely */
+    #entryModal .label-tiny {
+        margin-bottom: 3px;
+        display: block;
+    }
+
+    /* Reduce font size for the whole table */
+    #mainDataTable {
+        font-size: 13px !important; /* Standard desktop ERP size */
+    }
+
+        /* Tighten the padding in headers and cells */
+        #mainDataTable thead th {
+            padding: 8px 10px !important;
+            background-color: #f8f9fa;
+            font-weight: 600;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        #mainDataTable tbody td {
+            padding: 5px 10px !important; /* Slimmer rows */
+            vertical-align: middle;
+        }
+
+    /* Shrink the search box and length menu */
+    .dataTables_length label,
+    .dataTables_filter label {
+        font-size: 13px;
+    }
+
+    .dataTables_filter input {
+        height: 30px;
+        font-size: 13px;
+    }
+
+    #mainDataTable tbody tr:hover {
+        background-color: #f1f5f9 !important; /* Light blue highlight */
+        cursor: pointer;
+    }
+</style>
+
+<div class="container-fluid py-4">
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-8">
+            <div class="card modern-card border-0 shadow-sm p-3 border-start border-4" style="border-left-color: var(--indigo-accent) !important;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="label-tiny">Master Directory</div>
+                        <div class="value-main">@activeType.ToUpper() DATABASE</div>
+                    </div>
+                    <button class="btn btn-primary btn-action shadow-sm" id="btnAddNew" style="background: var(--indigo-accent); border:none;">
+                        <i class="bi bi-plus-lg me-1"></i> New @activeType
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card modern-card border-0 shadow-sm p-3 text-center">
+                <div class="label-tiny">Total Records</div>
+                <div class="value-main">@customerList.Rows.Count</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card modern-card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table id="mainDataTable" class="table table-mod table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Entity Details</th>
+                            <th>GSTIN / Tax ID</th>
+                            <th>City / State</th>
+                            <th class="text-center pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (DataRow row in customerList.Rows)
+                        {
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="fw-bold text-dark">@row["CustomerName"]</div>
+                                    <div class="text-muted" style="font-size: 0.7rem;">@row["Mobile"]</div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-muted border fw-normal px-2 py-1" style="font-size: 0.65rem;">
+                                        @(string.IsNullOrEmpty(row["GSTIN"].ToString()) ? "URD" : row["GSTIN"])
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="fw-medium">@row["City"]</div>
+                                    <div class="label-tiny" style="letter-spacing: 0px; margin-bottom:0;">@row["State"]</div>
+                                </td>
+                                
+                                <td class="text-center pe-4">
+                                    <button class="btn btn-light btn-sm border edit-btn" data-bs-toggle="tooltip" data-bs-placement="top" title="Edit @activeType" data-id="@row["CustomerID"]">
+                                        <i class="bi bi-pencil-square text-primary" style="font-size: 0.9rem;"></i>
+                                    </button>
+                                    <button class="btn btn-light btn-sm border delete-btn" data-bs-toggle="tooltip" data-bs-placement="top" title="Deactivate @activeType" data-id="@row["CustomerID"]">
+                                        <i class="bi bi-trash3 text-danger" style="font-size: 0.9rem;"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="entryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content modern-card border-0 shadow-lg">
+            <form asp-action="SaveCustomer" method="post" id="entryForm">
+                <input type="hidden" asp-for="CustomerID" id="hfID" value="0" />
+                <input type="hidden" asp-for="UserType" id="hfUserType" value="@activeType" />
+                <input type="hidden" asp-for="IsActive" id="hfIsActive" value="true" />
+                <input type="hidden" asp-for="StateCode" id="hfStateCode" value="16" />
+
+                <div class="modal-header border-bottom-0 pb-0 ps-4">
+                    <div>
+                        <div class="label-tiny">System Entry</div>
+                        <h6 class="value-main mb-0" id="modalTitle" style="font-size: 1rem;">ADD NEW @activeType.ToUpper()</h6>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="row g-2">
+                        @* --- IDENTITY --- *@
+                        <div class="col-md-9">
+                            <label class="label-tiny">Legal Business / Person Name</label>
+                            <input asp-for="CustomerName" id="txtName" class="form-control" required placeholder="Full Name" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="label-tiny">Account Code</label>
+                            <input asp-for="CustomerCode" id="txtCode" class="form-control text-uppercase" placeholder="AUTO" />
+                        </div>
+
+                        @* --- TAX & CONTACT --- *@
+                        <div class="col-md-4">
+                            <label class="label-tiny">GSTIN / Tax ID</label>
+                            <input asp-for="GSTIN" id="txtGST" class="form-control text-uppercase" placeholder="15 Digit GST" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="label-tiny">Mobile Number</label>
+                            <input asp-for="Mobile" id="txtMobile" class="form-control" placeholder="10 Digits" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="label-tiny">Email (Optional)</label>
+                            <input asp-for="Email" id="txtEmail" type="email" class="form-control" placeholder="contact@domain.com" />
+                        </div>
+
+                        @* --- LOCATION --- *@
+                        <div class="col-md-6">
+                            <label class="label-tiny">State Jurisdiction</label>
+                            <select asp-for="State" id="ddlState" class="form-select" onchange="updateStateCode()">
+                                <option value="Tripura" data-code="16" selected>Tripura (16)</option>
+                                <option value="Andaman and Nicobar Islands" data-code="35">Andaman and Nicobar Islands (35)</option>
+                                <option value="Andhra Pradesh" data-code="37">Andhra Pradesh (37)</option>
+                                <option value="Arunachal Pradesh" data-code="12">Arunachal Pradesh (12)</option>
+                                <option value="Assam" data-code="18">Assam (18)</option>
+                                <option value="Bihar" data-code="10">Bihar (10)</option>
+                                <option value="Chandigarh" data-code="04">Chandigarh (04)</option>
+                                <option value="Chhattisgarh" data-code="22">Chhattisgarh (22)</option>
+                                <option value="Dadra and Nagar Haveli and Daman and Diu" data-code="26">Dadra and Nagar Haveli and Daman and Diu (26)</option>
+                                <option value="Delhi" data-code="07">Delhi (07)</option>
+                                <option value="Goa" data-code="30">Goa (30)</option>
+                                <option value="Gujarat" data-code="24">Gujarat (24)</option>
+                                <option value="Haryana" data-code="06">Haryana (06)</option>
+                                <option value="Himachal Pradesh" data-code="02">Himachal Pradesh (02)</option>
+                                <option value="Jammu and Kashmir" data-code="01">Jammu and Kashmir (01)</option>
+                                <option value="Jharkhand" data-code="20">Jharkhand (20)</option>
+                                <option value="Karnataka" data-code="29">Karnataka (29)</option>
+                                <option value="Kerala" data-code="32">Kerala (32)</option>
+                                <option value="Ladakh" data-code="38">Ladakh (38)</option>
+                                <option value="Lakshadweep" data-code="31">Lakshadweep (31)</option>
+                                <option value="Madhya Pradesh" data-code="23">Madhya Pradesh (23)</option>
+                                <option value="Maharashtra" data-code="27">Maharashtra (27)</option>
+                                <option value="Manipur" data-code="14">Manipur (14)</option>
+                                <option value="Meghalaya" data-code="17">Meghalaya (17)</option>
+                                <option value="Mizoram" data-code="15">Mizoram (15)</option>
+                                <option value="Nagaland" data-code="13">Nagaland (13)</option>
+                                <option value="Odisha" data-code="21">Odisha (21)</option>
+                                <option value="Puducherry" data-code="34">Puducherry (34)</option>
+                                <option value="Punjab" data-code="03">Punjab (03)</option>
+                                <option value="Rajasthan" data-code="08">Rajasthan (08)</option>
+                                <option value="Sikkim" data-code="11">Sikkim (11)</option>
+                                <option value="Tamil Nadu" data-code="33">Tamil Nadu (33)</option>
+                                <option value="Telangana" data-code="36">Telangana (36)</option>
+                                <option value="Uttar Pradesh" data-code="09">Uttar Pradesh (09)</option>
+                                <option value="Uttarakhand" data-code="05">Uttarakhand (05)</option>
+                                <option value="West Bengal" data-code="19">West Bengal (19)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="label-tiny">City</label>
+                            <input asp-for="City" id="txtCity" class="form-control" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="label-tiny">PIN Code</label>
+                            <input asp-for="PIN" id="txtPIN" class="form-control" maxlength="6" />
+                        </div>
+
+                        @* --- ADDRESSES --- *@
+                        <div class="col-md-6">
+                            <label class="label-tiny">Billing Address</label>
+                            <textarea asp-for="BillingAddress" id="txtBillAddr" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="label-tiny mb-0">Shipping Address</label>
+                                <div class="form-check p-0 m-0">
+                                    <input class="form-check-input" type="checkbox" id="chkSame" style="width:11px; height:11px; margin-top:2px;">
+                                    <label class="label-tiny ms-1" for="chkSame" style="text-transform:none; letter-spacing:0; color:var(--indigo-accent);">Same as Billing</label>
+                                </div>
+                            </div>
+                            <textarea asp-for="ShippingAddress" id="txtShipAddr" class="form-control" rows="2"></textarea>
+                        </div>
+
+                        @* --- FINANCIALS --- *@
+                        <div class="col-md-6">
+                            <label class="label-tiny">Discount Structure (%)</label>
+                            <input asp-for="Discount" id="txtDiscount" class="form-control" type="number" step="0.01" value="0" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="label-tiny">Opening Balance (₹)</label>
+                            <input asp-for="OpeningBalance" id="txtBal" class="form-control fw-bold" type="number" step="0.01" value="0" style="color: var(--indigo-accent);" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top-0 p-4 pt-0">
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2 shadow-sm"
+                            style="background: var(--indigo-accent); border:none; border-radius: 8px; font-size: 0.75rem; letter-spacing: 0.5px;">
+                        <i class="bi bi-cloud-arrow-up me-2"></i> COMMIT TO DATABASE
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <link href="~/lib/datatables/dataTables.bootstrap5.min.css" rel="stylesheet" />
+    <script src="~/lib/datatable/datatables.min.js"></script>
+    <script src="~/lib/datatables/dataTables.bootstrap5.min.js"></script>
+
+    <script>
+        $(document).ready(function () {
+
+            // Initialize DataTable
+                new DataTable('#mainDataTable', {
+            "paging": true,
+            "searching": true,
+            "ordering": true,
+            "info": true,
+            "autoWidth": false,
+            "pageLength": 10,
+            "lengthMenu": [10, 25, 50, 100],
+            // Force compact styling via init
+            "stripeClasses": []
+        });
+
+            // --- 1. ADD NEW BUTTON ---
+            $('#btnAddNew').on('click', function () {
+                // Reset form and hidden ID
+                document.getElementById('entryForm').reset();
+                $('#hfID').val('0');
+
+                // Reset "Same as Billing" state
+                $('#chkSame').prop('checked', false);
+                $('#ShippingAddress').attr('readonly', false).css('background-color', '#ffffff');
+
+                var currentType = "@ViewBag.ActiveType";
+                $('#modalTitle').text('NEW ' + currentType.toUpperCase() + ' ENTRY');
+
+                // Get Auto ID
+                $.ajax({
+                    url: '/Customer/GetNextCode',
+                    type: 'GET',
+                    data: { type: currentType },
+                    success: function (response) {
+                        $('#txtCode').val(response.nextCode);
+                        new bootstrap.Modal(document.getElementById('entryModal')).show();
+                    },
+                    error: function () {
+                        alert("Error generating Auto ID");
+                    }
+                });
+            });
+
+
+            // --- SAME AS BILLING LOGIC (FIXED IDs) ---
+            $('#chkSame').on('change', function () {
+
+                if (this.checked) {
+                    const billing = $('#txtBillAddr').val();
+                    $('#txtShipAddr')
+                        .val(billing)
+                        .prop('readonly', true)
+                        .css('background-color', '#f8f9fa');
+                } else {
+                    $('#txtShipAddr')
+                        .prop('readonly', false)
+                        .css('background-color', '#ffffff');
+                }
+            });
+
+            // Live sync while checked
+            $('#txtBillAddr').on('input', function () {
+                if ($('#chkSame').is(':checked')) {
+                    $('#txtShipAddr').val($(this).val());
+                }
+            });
+
+            $(document).on('click', '.edit-btn', function () {
+
+                const id = $(this).data('id');
+                const type = "@ViewBag.ActiveType";
+
+                $.get('/Customer/GetCustomer', { id: id, type: type }, function (data) {
+
+                    if (!data) return;
+
+                    $('#hfID').val(data.customerID);
+                    $('#txtCode').val(data.customerCode);
+                    $('#txtName').val(data.customerName);
+                    $('#txtMobile').val(data.mobile);
+                    $('#txtGST').val(data.gstin);
+                    $('#txtEmail').val(data.email);
+                    $('#txtCity').val(data.city);
+                    $('#txtPIN').val(data.pin);
+                    $('#txtDiscount').val(data.discount);
+                    $('#txtBal').val(data.openingBalance);
+
+                    $('#ddlState').val(data.state).trigger('change');
+
+                    $('#txtBillAddr').val(data.billingAddress);
+                    $('#txtShipAddr').val(data.shippingAddress);
+
+                    // SAME AS BILLING AUTO CHECK
+                    if (data.billingAddress && data.billingAddress === data.shippingAddress) {
+                        $('#chkSame').prop('checked', true).trigger('change');
+                    } else {
+                        $('#chkSame').prop('checked', false).trigger('change');
+                    }
+
+                    $('#modalTitle').text('EDIT ' + type.toUpperCase());
+                    new bootstrap.Modal(document.getElementById('entryModal')).show();
+                });
+            });
+
+            $(document).on('click', '.delete-btn', function () {
+
+                const id = $(this).data('id');
+                const type = "@ViewBag.ActiveType";
+
+                toastr.warning(
+                    '<br/><button class="btn btn-sm btn-danger me-2" id="confirmDelete">Yes</button>' +
+                    '<button class="btn btn-sm btn-secondary" id="cancelDelete">No</button>',
+                    'Deactivate this ' + type + '?',
+                    {
+                        closeButton: true,
+                        allowHtml: true,
+                        timeOut: 0,
+                        extendedTimeOut: 0,
+                        tapToDismiss: false
+                    }
+                );
+
+                // CONFIRM
+                $(document).off('click', '#confirmDelete').on('click', '#confirmDelete', function () {
+
+                    toastr.clear();
+
+                    $.ajax({
+                        url: '/Customer/DeleteCustomer',
+                        type: 'POST',
+                        data: { id: id, type: type },
+                        success: function (res) {
+                            if (res.success) {
+                                toastr.success(res.message || type + ' deactivated');
+                                setTimeout(() => location.reload(), 1200);
+                            } else {
+                                toastr.error(res.message || 'Operation failed');
+                            }
+                        },
+                        error: function () {
+                            toastr.error('Server error');
+                        }
+                    });
+                });
+
+                // CANCEL
+                $(document).off('click', '#cancelDelete').on('click', '#cancelDelete', function () {
+                    toastr.clear();
+                });
+            });
+
+        });
+        function updateStateCode() {
+
+            const ddl = document.getElementById('ddlState');
+            if (!ddl) return;
+
+            const selectedOption = ddl.options[ddl.selectedIndex];
+
+            // Read data-code attribute
+            const stateCode = selectedOption.getAttribute('data-code') || '';
+
+            // Set hidden field
+            const hf = document.getElementById('hfStateCode');
+            if (hf) {
+                hf.value = stateCode;
+            }
+        }
+    </script>
+}

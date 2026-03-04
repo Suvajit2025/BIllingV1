@@ -1,0 +1,445 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+@{
+            bool showSubWarning = (ViewData["ShowSubWarning"] as bool?) ?? false;
+            var daysRemaining = ViewData["DaysLeft"] ?? "0";
+            var contactInfo = ViewData["SupportContact"] ?? "Contact Support";
+}
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Invi Billing - @ViewData["Title"]</title>
+    <link rel="manifest" href="~/manifest.json">
+    <meta name="theme-color" content="#0f172a">
+
+    @* <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"> *@
+    <link rel="stylesheet" href="~/lib/inter-font/inter.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/datatables/dataTables.bootstrap5.min.css" />
+    <link rel="stylesheet" href="~/toastr/toastr.min.css" />
+    <link rel="stylesheet" href="~/lib/sweetalert2/sweetalert2.css" />
+    <link href="~/lib/select2/css/select2.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/erp-modern.css" />
+
+    <style>
+        :root {
+            --sidebar-bg: #0f172a;
+            --sidebar-width: 240px;
+            --sidebar-collapsed-width: 70px;
+            --accent-indigo: #6366f1;
+            --accent-teal: #14b8a6;
+            --accent-pink: #ec4899;
+            --accent-orange: #f59e0b;
+            --transition-speed: 0.3s;
+        }
+
+        body {
+            background-color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        .wrapper {
+            display: flex;
+            width: 100%;
+            align-items: stretch;
+        }
+
+        #sidebar {
+            min-width: var(--sidebar-width);
+            max-width: var(--sidebar-width);
+            background: var(--sidebar-bg);
+            color: #fff;
+            transition: all var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1);
+            min-height: 100vh;
+            position: sticky;
+            top: 0;
+            z-index: 1050;
+        }
+
+        @@media (max-width: 992px) {
+            #sidebar {
+                position: fixed;
+                left: calc(-1 * var(--sidebar-width));
+            }
+
+                #sidebar.active {
+                    left: 0;
+                    box-shadow: 10px 0 30px rgba(0,0,0,0.3);
+                }
+
+            #content {
+                width: 100% !important;
+                padding: 15px !important;
+            }
+        }
+
+        #sidebar.collapsed {
+            min-width: var(--sidebar-collapsed-width);
+            max-width: var(--sidebar-collapsed-width);
+        }
+
+        .sidebar-header {
+            padding: 25px 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+            .sidebar-header h4 {
+                font-size: 0.9rem;
+                font-weight: 800;
+                letter-spacing: 1px;
+                text-transform: uppercase;
+            }
+
+        #sidebar ul li a {
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.78rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+            white-space: nowrap;
+        }
+
+            #sidebar ul li a:hover, #sidebar ul li.active a {
+                background: rgba(255, 255, 255, 0.03);
+                color: #fff;
+            }
+
+        .link-dash:hover, .active .link-dash {
+            border-color: var(--accent-indigo);
+        }
+
+        .link-prod:hover, .active .link-prod {
+            border-color: var(--accent-teal);
+        }
+
+        .link-cust:hover, .active .link-cust {
+            border-color: var(--accent-pink);
+        }
+
+        .link-purc:hover, .active .link-purc {
+            border-color: var(--accent-orange);
+        }
+
+        #sidebar ul li a i {
+            font-size: 1.1rem;
+            margin-right: 12px;
+        }
+
+        #sidebar.collapsed ul li a span {
+            display: none;
+        }
+
+        #sidebar.collapsed ul li a i {
+            margin-right: 0 !important;
+            font-size: 1.3rem;
+        }
+
+        #content {
+            flex: 1;
+            padding: 20px;
+            transition: all var(--transition-speed);
+            width: 100%;
+        }
+
+        .navbar {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 12px;
+            padding: 8px 15px !important;
+        }
+
+        .small-label {
+            font-size: 0.6rem !important;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #94a3b8;
+        }
+
+        .profile-avatar {
+            width: 36px;
+            height: 36px;
+            line-height: 36px;
+            background: linear-gradient(135deg, var(--accent-indigo), var(--accent-pink));
+            color: white;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        .badge-session {
+            background: linear-gradient(90deg, #6366f1, #a855f7);
+            color: white;
+            border: none;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0,0,0,0.4);
+            z-index: 1040;
+        }
+
+            .sidebar-overlay.active {
+                display: block;
+            }
+
+        /* Modern App Install Button */
+        #btnInstallPWA {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .subscription-marquee {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(90deg, #f59e0b, #ef4444);
+            color: #fff;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 6px 0;
+            z-index: 2000;
+            text-align: center;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <div class="wrapper">
+        <nav id="sidebar">
+            <div class="sidebar-header text-center">
+                <h4 class="mb-0">INVI <span class="text-info">PRO</span></h4>
+                <small class="text-success small-label" style="font-size: 0.55rem !important;">
+                    <i class="bi bi-circle-fill me-1" style="font-size:6px;"></i> System Online
+                </small>
+            </div>
+
+            <ul class="list-unstyled components mt-3">
+                <li class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Dashboard" ? "active" : "")">
+                    <a asp-controller="Dashboard" asp-action="Index" class="link-dash">
+                        <i class="bi bi-grid-1x2 text-primary"></i> <span>Dashboard</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Product/Index?type=Goods" class="link-prod">
+                        <i class="bi bi-box-seam text-info" style="color: var(--accent-teal);"></i> <span>Item Master</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Customer/Index?type=Customer" class="link-dash">
+                        <i class="bi bi-people text-info"></i> <span>Customer Master</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Customer/Index?type=Supplier" class="link-dash">
+                        <i class="bi bi-truck text-warning"></i> <span>Supplier Master</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Customer/Index?type=Manufacturer" class="link-dash">
+                        <i class="bi bi-building text-danger"></i> <span>Manufacturer Master</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Billing/Index?type=Purchase" class="link-purc">
+                        <i class="bi bi-cart-plus" style="color: var(--accent-orange);"></i> <span>Purchase Entry</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/Billing/Index?type=Sales">
+                        <i class="bi bi-receipt text-info"></i> <span>Create Bills</span>
+                    </a>
+                </li>
+
+                <li class="mt-4"><small class="px-4 small-label opacity-50">System</small></li>
+                <li>
+                    <a asp-controller="Database" asp-action="Backup" class="text-warning opacity-75">
+                        <i class="bi bi-database-fill-up"></i> <span>Backup Database</span>
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Account" asp-action="Logout" class="text-danger opacity-75">
+                        <i class="bi bi-power"></i> <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div id="content">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+                <div class="container-fluid">
+                    <button type="button" id="sidebarCollapse" class="btn btn-link text-dark p-0 me-3">
+                        <i class="bi bi-text-left fs-4"></i>
+                    </button>
+
+                    <span class="badge badge-session px-3 py-2 rounded-pill shadow-sm d-none d-sm-inline-block">
+                        <i class="bi bi-calendar3 me-1"></i> SESSION: @Context.Session.GetString("FYCode")
+                    </span>
+
+                    <button type="button" id="btnInstallPWA" class="btn btn-success btn-sm ms-3 rounded-pill px-3 d-none animate__animated animate__fadeIn">
+                        <i class="bi bi-download me-1"></i> INSTALL DESKTOP APP
+                    </button>
+
+                    <div class="ms-auto d-flex align-items-center">
+                        <div class="text-end me-3 d-none d-sm-block">
+                            <small class="small-label d-block">Workstation</small>
+                            <span class="fw-bold text-dark" style="font-size: 0.8rem;">@Context.Session.GetString("CompanyName")</span>
+                        </div>
+                        <div class="profile-avatar rounded-circle text-center shadow-sm">
+                            @{
+                                var displayName = User.FindFirst("FullName")?.Value ?? User.Identity.Name ?? "U";
+                                @displayName.Substring(0, 1).ToUpper()
+                            }
+                        </div>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="container-fluid p-0">
+                @RenderBody()
+            </div>
+        </div>
+    </div>
+
+    <script src="~/jquery/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/toastr/toastr.min.js"></script>
+    <script src="~/lib/select2/js/select2.min.js"></script>
+    <script src="~/lib/datatable/datatables.min.js"></script>
+    <script src="~/lib/datatables/dataTables.bootstrap5.min.js"></script>
+    <script src="~/lib/chart/chart.umd.js"></script>
+
+    <script>
+        $(function () {
+            $('#sidebarCollapse').on('click', function () {
+                if ($(window).width() <= 992) {
+                    $('#sidebar').toggleClass('active');
+                    $('#sidebarOverlay').toggleClass('active');
+                } else {
+                    $('#sidebar').toggleClass('collapsed');
+                }
+            });
+            $('#sidebarOverlay').on('click', function () {
+                $('#sidebar').removeClass('active');
+                $(this).removeClass('active');
+            });
+        });
+
+        // PWA INSTALL LOGIC
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(err => console.log("SW Error:", err));
+            });
+        }
+
+        let deferredPrompt;
+        const btnInstall = document.getElementById('btnInstallPWA');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (btnInstall) {
+                btnInstall.classList.add('d-none'); // Button appears only if install is available
+            }
+        });
+
+        if (btnInstall) {
+            btnInstall.addEventListener('click', async () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    const { outcome } = await deferredPrompt.userChoice;
+                    if (outcome === 'accepted') {
+                        btnInstall.classList.add('d-none');
+                    }
+                    deferredPrompt = null;
+                }
+            });
+        }
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+    <script>
+        toastr.options = {
+            closeButton: true,
+            progressBar: true,
+            newestOnTop: true,
+            preventDuplicates: true,
+            positionClass: "toast-top-right",
+            timeOut: 3000,
+            extendedTimeOut: 1000,
+            showDuration: 300,
+            hideDuration: 300,
+            showMethod: "fadeIn",
+            hideMethod: "fadeOut"
+        };
+
+        $(document).ready(function () {
+
+            @* SUCCESS *@
+            @if (TempData["Success"] != null)
+            {
+                    <text>
+                        toastr.success("@TempData["Success"]");
+                    </text>
+            }
+
+            @* ERROR *@
+            @if (TempData["Error"] != null)
+            {
+                    <text>
+                        toastr.error("@TempData["Error"]");
+                    </text>
+            }
+
+            @* WARNING *@
+            @if (TempData["Warning"] != null)
+            {
+                    <text>
+                        toastr.warning("@TempData["Warning"]");
+                    </text>
+            }
+
+            @* INFO *@
+            @if (TempData["Info"] != null)
+            {
+                    <text>
+                        toastr.info("@TempData["Info"]");
+                    </text>
+            }
+        });
+    </script>
+    @if ((bool)(ViewData["ShowSubWarning"] ?? false))
+    {
+        <div class="subscription-marquee">
+            <marquee behavior="scroll"
+                     direction="left"
+                     scrollamount="5">
+                ⚠️ Your subscription will expire in
+                <strong>@ViewData["DaysLeft"] day(s)</strong>.
+                Please contact support at
+                <strong>@ViewData["SupportContact"]</strong>
+                to avoid service interruption.
+            </marquee>
+        </div>
+    }
+
+</body>
+</html>

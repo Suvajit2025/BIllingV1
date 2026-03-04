@@ -1,0 +1,250 @@
+﻿@using ERPv1.Models
+@model InvoicePrintVM
+@{
+    Layout = null;
+
+    var companyName = Context.Session.GetString("CompanyName") ?? "";
+    var address = Context.Session.GetString("Address") ?? "";
+    var phone = Context.Session.GetString("Telephone") ?? "";
+    var gstin = Context.Session.GetString("GSTIN") ?? "";
+    var state = Context.Session.GetString("State") ?? "";
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Invoice - @Model.BillNo</title>
+
+    <style>
+        body {
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            margin: 0;
+            padding: 0;
+        }
+
+        .invoice-box {
+            width: 190mm;
+            margin: auto;
+            padding: 10mm;
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 6px;
+        }
+
+            .header h2 {
+                margin: 0;
+                font-size: 20px;
+                font-weight: bold;
+                letter-spacing: 1px;
+            }
+
+            .header p {
+                margin: 2px 0;
+            }
+
+        .info-section {
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+        .info-table {
+            width: 100%;
+        }
+
+            .info-table td {
+                padding: 3px 0;
+            }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+            .items-table th,
+            .items-table td {
+                border: 1px solid #000;
+                padding: 5px;
+                text-align: center;
+            }
+
+            .items-table th {
+                background: #f2f2f2;
+            }
+
+        .text-left {
+            text-align: left;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .totals {
+            width: 35%;
+            float: right;
+            margin-top: 10px;
+        }
+
+            .totals table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+
+            .totals td {
+                border: 1px solid #000;
+                padding: 5px;
+            }
+
+        .grand-total {
+            font-weight: bold;
+            background: #eee;
+        }
+
+        .footer {
+            margin-top: 50px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .signature {
+            border-top: 1px solid #000;
+            width: 160px;
+            text-align: center;
+            padding-top: 5px;
+        }
+
+        .note {
+            font-size: 11px;
+        }
+
+        @@media print {
+            body
+
+        {
+            margin: 0;
+        }
+
+        .no-print {
+            display: none;
+        }
+
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="no-print" style="text-align:center; margin:15px;">
+        <button onclick="window.print()">🖨 Print Invoice</button>
+    </div>
+
+    <div class="invoice-box">
+
+        <!-- COMPANY HEADER -->
+        <div class="header">
+            <h2>@companyName</h2>
+            <p>@address</p>
+            <p>Phone: @phone | State: @state</p>
+            <p></p>
+        </div>
+
+        <!-- BILL INFO -->
+        <div class="info-section">
+            <table class="info-table">
+                <tr>
+                    <td><strong>Bill No:</strong> @Model.BillNo</td>
+                    <td class="text-right">
+                        <strong>Date:</strong> @Model.DocDate.ToString("dd-MMM-yyyy")
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="2">
+                        <strong>Customer:</strong> @Model.CustomerName
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- ITEMS -->
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th>SN</th>
+                    <th>Product</th>
+                    <th>Cs</th>
+                    <th>Ut</th>
+                    <th>Free</th>
+                    <th>MRP</th>
+                    <th>Rate</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Items != null && Model.Items.Any())
+                {
+                    foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>@item.SN</td>
+                            <td class="text-left">@item.ProductName</td>
+                            <td>
+                                @(item.PrimaryQty > 0 ? item.PrimaryQty.ToString("0.##") : "")
+                            </td>
+
+                            <td>
+                                @(item.SecondaryQty > 0 ? item.SecondaryQty.ToString("0.##") : "")
+                            </td>
+
+                            <td>
+                                @(item.FreeQty > 0 ? item.FreeQty.ToString("0.##") : "0")
+                            </td>
+                            <td>@item.MRP.ToString("0.00")</td>
+                            <td>@item.Rate.ToString("0.00")</td>
+                            <td>@item.Amount.ToString("0.00")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        <!-- TOTAL -->
+        <div class="totals">
+            <table>
+                <tr class="grand-total">
+                    <td>Grand Total</td>
+                    <td class="text-right">₹ @Model.GrandTotal.ToString("0.00")</td>
+                </tr>
+            </table>
+        </div>
+
+        <div style="clear: both;"></div>
+
+        <!-- FOOTER -->
+        <div class="footer">
+            <div class="note">
+                * Goods once sold will not be taken back.
+            </div>
+
+            <div class="signature">
+                Authorized Signatory
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        window.onload = function () {
+            setTimeout(function () {
+                window.print();
+            }, 300);
+        };
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,624 @@
+﻿@using System.Data
+@model ERPv1.Models.ProductDTO
+@{
+    Layout = "_Layout";
+    string activeType = ViewBag.ActiveType ?? "Goods";
+    ViewData["Title"] = activeType + " Master";
+    var productList = (DataTable)ViewBag.ProductList;
+
+    string accentColor = "#6366f1"; // Default Indigo
+    if (activeType == "Service") { accentColor = "#f59e0b"; } 
+}
+
+<style>
+    :root {
+        --glass-white: rgba(255, 255, 255, 0.85);
+        --border-color: #e2e8f0;
+        --indigo-accent: @accentColor;
+        --slate-dark: #1e293b;
+    }
+
+    body {
+        background-color: #f8fafc;
+        font-family: 'Inter', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* GLASS CARDS */
+    .modern-card {
+        background: var(--glass-white);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        backdrop-filter: blur(10px);
+    }
+
+    /* SMALL SHARP TYPOGRAPHY */
+    .label-tiny {
+        font-size: 1rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: -0.5px;
+        color: black;
+        margin-bottom: 2px;
+    }
+
+    .value-main {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--slate-dark);
+        letter-spacing: -0.5px;
+    }
+
+    /* TABLE POLISH MAPPED FROM DASHBOARD */
+    .table-mod thead th {
+        font-size: 0.6rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #94a3b8;
+        border-top: none;
+        letter-spacing: 0.8px;
+        padding: 12px 10px;
+        background: #fcfdfe;
+    }
+
+    .table-mod td {
+        font-size: 0.78rem;
+        font-weight: 400;
+        color: #334155;
+        padding: 12px 10px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    /* ACTION BUTTONS */
+    .btn-action {
+        padding: 4px 12px;
+        font-size: 0.65rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        border-radius: 6px;
+        transition: all 0.2s;
+    }
+
+    /* CUSTOM SEARCH BOX */
+    .dataTables_filter input {
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.75rem;
+        outline: none;
+        background: white;
+    }
+    /* MODAL TYPOGRAPHY POLISH */
+    #entryModal .form-control,
+    #entryModal .form-select {
+        font-size: 0.75rem; /* Thinner font size */
+        font-weight: 400;
+        padding: 0.4rem 0.75rem;
+        border-radius: 6px;
+        color: var(--slate-dark);
+        border: 1px solid var(--border-color);
+    }
+
+    #entryModal textarea.form-control {
+        font-size: 0.72rem;
+        line-height: 1.4;
+    }
+
+    /* Small Adjustments for Sectioning */
+    .modal-body .row {
+        --bs-gutter-y: 0.75rem; /* Tighter vertical spacing */
+    }
+
+    /* Target the label precisely */
+    #entryModal .label-tiny {
+        margin-bottom: 3px;
+        display: block;
+    }
+
+    /* Reduce font size for the whole table */
+    #mainDataTable {
+        font-size: 13px !important; /* Standard desktop ERP size */
+    }
+
+        /* Tighten the padding in headers and cells */
+        #mainDataTable thead th {
+            padding: 8px 10px !important;
+            background-color: #f8f9fa;
+            font-weight: 600;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        #mainDataTable tbody td {
+            padding: 5px 10px !important; /* Slimmer rows */
+            vertical-align: middle;
+        }
+
+    /* Shrink the search box and length menu */
+    .dataTables_length label,
+    .dataTables_filter label {
+        font-size: 13px;
+    }
+
+    .dataTables_filter input {
+        height: 30px;
+        font-size: 13px;
+    }
+
+    #mainDataTable tbody tr:hover {
+        background-color: #f1f5f9 !important; /* Light blue highlight */
+        cursor: pointer;
+    }
+
+    .upper-case {
+        text-transform: uppercase;
+    }
+</style>
+
+<div class="container-fluid py-4">
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-8">
+            <div class="card modern-card border-0 shadow-sm p-3 border-start border-4" style="border-left-color: var(--indigo-accent) !important;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="label-tiny">Master Directory</div>
+                        <div class="value-main">@activeType.ToUpper() DATABASE</div>
+                    </div>
+                    <button class="btn btn-primary btn-action shadow-sm" id="btnAddNew" style="background: var(--indigo-accent); border:none;">
+                        <i class="bi bi-plus-lg me-1"></i> New @activeType
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card modern-card border-0 shadow-sm p-3 text-center">
+                <div class="label-tiny">Total Records</div>
+                <div class="value-main">@productList.Rows.Count</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card modern-card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table id="mainDataTable" class="table table-mod table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Product</th>
+                            <th>Manufacturer</th>
+                            <th>Units</th>
+                            <th class="text-center">Purchase Rate</th>
+                            <th class="text-center">Sale Rate</th>
+                            <th class="text-center pe-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (DataRow row in productList.Rows)
+                        {
+                            <tr>
+                                <!-- Product Name + Shortcut -->
+                                <td class="ps-4">
+                                    <div class="fw-bold text-dark">@row["ProductName"]</div>
+                                    <div class="text-muted" style="font-size:0.7rem;">
+                                        @row["ShortCutKey"]
+                                    </div>
+                                </td>
+
+                                <!--Manufacturer-->
+                                <td>
+                                    <span class="badge bg-light text-dark border fw-normal px-2 py-1">
+                                        @row["Manufacturer"]
+                                    </span>
+                                </td>
+                               
+                                <!-- Units -->
+                                <td>
+                                    <div class="fw-medium">
+                                        @row["PrimaryUnit"]
+                                    </div>
+                                    @if (row["SecondaryUnit"] != DBNull.Value)
+                                    {
+                                        <div class="label-tiny">
+                                            1 @row["PrimaryUnit"] = @row["ConversionFactor"] @row["SecondaryUnit"]
+                                        </div>
+                                    }
+                                </td>
+                                <!-- Purchase Rate -->
+                                <td class="text-center fw-bold" style="color: var(--indigo-accent);">
+                                    ₹@Convert.ToDecimal(row["PurchaseRate"]).ToString("N2")
+                                </td>
+                                <!-- Sale Rate -->
+                                <td class="text-center fw-bold" style="color: var(--indigo-accent);">
+                                    ₹@Convert.ToDecimal(row["SaleRate"]).ToString("N2")
+                                </td>
+
+                                <!-- Status -->
+                                <td class="text-center pe-4">
+                                    <button class="btn btn-light btn-sm border edit-btn" data-id="@row["ProductID"]" data-bs-toggle="tooltip" data-bs-placement="top" title="Edit @activeType">
+                                        <i class="bi bi-pencil-square text-primary" style="font-size: 0.9rem;"></i>
+                                    </button>
+                                    <button class="btn btn-light btn-sm border delete-btn" data-id="@row["ProductID"]" data-bs-toggle="tooltip" data-bs-placement="top" title="Deactivate @activeType">
+                                        <i class="bi bi-trash3 text-danger" style="font-size: 0.9rem;"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="entryModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content modern-card border-0 shadow-lg">
+
+            <form asp-action="SaveProduct" method="post" id="entryForm">
+
+                <!-- Hidden -->
+                <input type="hidden" asp-for="ProductID" id="hfID" value="0" />
+                <input type="hidden" asp-for="ItemType" value="@ViewBag.ActiveType" />
+                <input type="hidden" asp-for="IsActive" id="hfIsActive" value="true" />
+
+                <!-- Header -->
+                <div class="modal-header border-bottom-0 pb-0 ps-4">
+                    <div>
+                        <div class="label-tiny">Product Master</div>
+                        <h6 class="value-main mb-0" id="modalTitle" style="font-size:1rem;">
+                            ADD NEW @ViewBag.ActiveType
+                        </h6>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <!-- Body -->
+                <div class="modal-body p-4">
+                    <div class="row g-2">
+
+                        <!-- Product Name -->
+                        <div class="col-md-6">
+                            <label class="label-tiny">Product Name</label>
+                            <input asp-for="ProductName" id="txtProductName"
+                                   class="form-control upper-case" required />
+                        </div>
+
+                        <!-- Product Code -->
+                        <div class="col-md-2">
+                            <label class="label-tiny">Product Code</label>
+                            <input asp-for="ProductCode" id="txtProductCode"
+                                   class="form-control upper-case" />
+                        </div>
+                        <!-- Manufacturer -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Manufacturer</label>
+                            <select asp-for="ManufacturerId"
+                                    id="ddlManufacturer"
+                                    class="form-select"
+                                    required>
+                                <option value="">Select Manufacturer</option>
+
+                                @* ---- Supports DataTable or List ---- *@
+                                @if (ViewBag.CustomerList is DataTable dt)
+                                {
+                                    foreach (DataRow r in dt.Rows)
+                                    {
+                                        <option value="@r["CustomerId"]">
+                                            @r["CustomerName"]
+                                        </option>
+                                    }
+                                }
+                                else
+                                {
+                                    foreach (var u in ViewBag.CustomerList)
+                                    {
+                                        <option value="@u.CustomerID">
+                                            @u.CustomerName
+                                        </option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <!-- Shortcut -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Shortcut Key</label>
+                            <input asp-for="ShortCutKey" id="txtShortcut"
+                                   class="form-control upper-case" />
+                        </div>
+
+                        <!-- Part No -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Part No</label>
+                            <input asp-for="PartNo" id="txtPartNo"
+                                   class="form-control upper-case" />
+                        </div>
+
+                        <!-- HSN -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">HSN Code</label>
+                            <input asp-for="HSNCode" id="txtHSN"
+                                   class="form-control upper-case" />
+                        </div>
+
+                        <!-- Primary Unit -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Primary Unit(Purchase)</label>
+                            <select asp-for="PrimaryUnitId"
+                                    id="ddlPrimaryUnit"
+                                    class="form-select"
+                                    required>
+                                <option value="">Select Unit</option>
+
+                                @* ---- Supports DataTable or List ---- *@
+                                @if (ViewBag.UnitList is DataTable dt)
+                                {
+                                    foreach (DataRow r in dt.Rows)
+                                    {
+                                        <option value="@r["UnitID"]">
+                                            @r["UnitSymbol"] - @r["UnitName"]
+                                        </option>
+                                    }
+                                }
+                                else
+                                {
+                                    foreach (var u in ViewBag.UnitList)
+                                    {
+                                        <option value="@u.UnitID">
+                                            @u.UnitSymbol - @u.UnitName
+                                        </option>
+                                    }
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Secondary Unit -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Secondary Unit(Sales)</label>
+                            <select asp-for="SecondaryUnitId"
+                                    id="ddlSecondaryUnit"
+                                    class="form-select">
+                                <option value="">Optional</option>
+
+                                @if (ViewBag.UnitList is DataTable dt2)
+                                {
+                                    foreach (DataRow r in dt2.Rows)
+                                    {
+                                        <option value="@r["UnitID"]">
+                                            @r["UnitSymbol"] - @r["UnitName"]
+                                        </option>
+                                    }
+                                }
+                                else
+                                {
+                                    foreach (var u in ViewBag.UnitList)
+                                    {
+                                        <option value="@u.UnitID">
+                                            @u.UnitSymbol - @u.UnitName
+                                        </option>
+                                    }
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Conversion -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Conversion Factor</label>
+                            <input asp-for="ConversionFactor" id="txtConversion"
+                                   class="form-control upper-case"
+                                   type="number" step="0.0001" value="1" />
+                        </div>
+
+                        <!-- Rates -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Sale Rate (₹)</label>
+                            <input asp-for="SaleRate" id="txtSaleRate"
+                                   class="form-control fw-bold"
+                                   type="number" step="0.01" value="0"
+                                   style="color: var(--indigo-accent);" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="label-tiny">Purchase Rate (₹)</label>
+                            <input asp-for="PurchaseRate" id="txtPurchaseRate"
+                                   class="form-control upper-case"
+                                   type="number" step="0.01" value="0" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="label-tiny">MRP (₹)</label>
+                            <input asp-for="MRP" id="txtMRP"
+                                   class="form-control upper-case"
+                                   type="number" step="0.01" value="0" />
+                        </div>
+                        <!-- Reorder -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Reorder Level</label>
+                            <input asp-for="reorderstock" id="txtreorder"
+                                   class="form-control upper-case"
+                                   type="number" step="0.01" value="10" />
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="modal-footer border-top-0 p-4 pt-0">
+                    <button type="submit"
+                            class="btn btn-primary w-100 fw-bold py-2 shadow-sm"
+                            style="background: var(--indigo-accent); border:none;">
+                        <i class="bi bi-cloud-arrow-up me-2"></i>
+                        SAVE @ViewBag.ActiveType
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+    <link href="~/lib/datatables/dataTables.bootstrap5.min.css" rel="stylesheet" />
+    <script src="~/lib/datatable/datatables.min.js"></script>
+    <script src="~/lib/datatables/dataTables.bootstrap5.min.js"></script>
+
+    <script>
+        document.addEventListener("input", function (e) {
+            if (e.target.classList.contains("upper-case")) {
+                e.target.value = e.target.value.toUpperCase();
+            }
+        });
+        $(document).ready(function () {
+            
+            /* =======================
+               DATATABLE INIT
+            ======================= */
+            new DataTable('#mainDataTable', {
+                paging: true,
+                searching: true,
+                ordering: true,
+                info: true,
+                autoWidth: false,
+                pageLength: 10,
+                lengthMenu: [10, 25, 50, 100],
+                stripeClasses: []
+            });
+
+            const activeType = "@ViewBag.ActiveType"; // Goods / Service
+             
+            /* =======================
+               ADD NEW PRODUCT
+            ======================= */
+            $('#btnAddNew').on('click', function () {
+
+                // Reset form
+                document.getElementById('entryForm').reset();
+                $('#hfID').val('0');
+
+                $('#modalTitle').text('ADD NEW ' + activeType.toUpperCase());
+
+                // Get auto Product Code
+                $.ajax({
+                    url: '/Product/GetNextCode',
+                    type: 'GET',
+                    data: { itemType: activeType },
+                    success: function (res) {
+                        $('#txtProductCode').val(res.nextCode);
+                        new bootstrap.Modal('#entryModal').show();
+                    },
+                    error: function () {
+                        alert('Failed to generate Product Code');
+                    }
+                });
+            });
+
+            /* =======================
+               EDIT PRODUCT
+            ======================= */
+            $(document).on('click', '.edit-btn', function () {
+
+                const productId = $(this).data('id');
+                const activeType = "@ViewBag.ActiveType";
+                $.get('/Product/GetProduct/' ,{ id: productId,itemType: activeType }, function (data) {
+
+                    if (!data) return;
+
+                    $('#hfID').val(data.productID);
+                    $('#txtProductName').val(data.productName);
+                    $('#txtProductCode').val(data.productCode);
+                    $('#txtShortcut').val(data.shortCutKey);
+                    $('#txtPartNo').val(data.partNo);
+                    $('#txtHSN').val(data.hsnCode);
+
+                    $('#ddlManufacturer').val(data.manufacturerId);
+
+                    $('#ddlPrimaryUnit').val(data.primaryUnitId);
+                    $('#ddlSecondaryUnit').val(data.secondaryUnitId);
+                    $('#txtConversion').val(data.conversionFactor);
+
+                    $('#txtSaleRate').val(data.saleRate);
+                    $('#txtPurchaseRate').val(data.purchaseRate);
+                    $('#txtMRP').val(data.mrp);
+                    $('#txtreorder').val(data.reorderstock);
+
+                    $('#hfIsActive').val(data.isActive);
+
+                    $('#modalTitle').text('EDIT PRODUCT : ' + data.productName.toUpperCase());
+                    new bootstrap.Modal('#entryModal').show();
+                });
+            });
+
+            $(document).on('click', '.delete-btn', function () {
+
+                const id = $(this).data('id');
+
+                toastr.warning(
+                    '<br/><button type="button" class="btn btn-sm btn-danger me-2" id="confirmDelete">Yes</button>' +
+                    '<button type="button" class="btn btn-sm btn-secondary" id="cancelDelete">No</button>',
+                    'Deactivate this product?',
+                    {
+                        closeButton: true,
+                        allowHtml: true,
+                        timeOut: 0,
+                        extendedTimeOut: 0,
+                        tapToDismiss: false,
+                        positionClass: "toast-top-right"
+                    }
+                );
+
+                // CONFIRM DELETE
+                $(document).off('click', '#confirmDelete').on('click', '#confirmDelete', function () {
+
+                    toastr.clear();
+
+                    $.ajax({
+                        url: '/Product/DeleteProduct',
+                        type: 'POST',
+                        data: { id: id },
+                        success: function (res) {
+                            if (res.success) {
+                                toastr.success(res.message || 'Product deactivated successfully');
+                                setTimeout(() => location.reload(), 1200);
+                            } else {
+                                toastr.error(res.message || 'Unable to deactivate product');
+                            }
+                        },
+                        error: function () {
+                            toastr.error('Server error occurred');
+                        }
+                    });
+                });
+
+                // CANCEL DELETE
+                $(document).off('click', '#cancelDelete').on('click', '#cancelDelete', function () {
+                    toastr.clear();
+                });
+            });
+
+        });
+        // ==============================
+        // ENTER KEY NAVIGATION - PRODUCT MODAL
+        // ==============================
+        $(document).on("keydown", "#entryModal input, #entryModal select", function (e) {
+
+            if (e.key !== "Enter") return;
+
+            e.preventDefault();
+
+            const $form = $("#entryModal");
+            const $focusable = $form
+                .find("input, select, textarea, button")
+                .filter(":visible:not([readonly]):not([disabled])");
+
+            const index = $focusable.index(this);
+
+            if (index > -1 && index + 1 < $focusable.length) {
+                $focusable.eq(index + 1).focus();
+            } else {
+                // Last field → submit form
+                $("#entryForm").submit();
+            }
+        });
+    </script>
+}

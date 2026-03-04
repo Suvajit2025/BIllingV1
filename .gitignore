@@ -73,3 +73,6 @@ PubTmp/
 # OS
 .DS_Store
 Thumbs.db
+# Executables
+*.exe
+*.dll

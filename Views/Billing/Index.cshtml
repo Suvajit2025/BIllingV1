@@ -1,0 +1,346 @@
+﻿@using Microsoft.AspNetCore.Http
+@using System.Data
+@inject IHttpContextAccessor HttpContextAccessor
+@{
+    Layout = "_Layout";
+    string activeType = ViewBag.ActiveType ?? "Sales";
+    ViewData["Title"] = activeType;
+    var theme = ViewBag.Theme;
+    var docType = ViewBag.DocType; 
+}
+<style>
+    .card-watermark {
+        position: relative;
+        overflow: hidden;
+    }
+
+        .card-watermark .wm-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.1rem; /* SMALL */
+            opacity: 0.06; /* VERY SOFT */
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Ensure content stays above watermark */
+        .card-watermark > * {
+            position: relative;
+            z-index: 1;
+        }
+
+
+</style>
+
+<div id="indexContainer">
+    <!-- ALL YOUR CURRENT INDEX CODE -->
+    <div class="container-fluid py-4">
+
+        <!-- HEADER CARD (SAME STYLE) -->
+        <div class="row g-3 mb-4">
+
+            <!-- MAIN REGISTER CARD -->
+            <div class="col-md-6">
+                <div class="card modern-card border-0 shadow-sm p-3 border-start border-4 border-@ViewBag.Theme card-watermark">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="label-tiny">Transaction Register</div>
+                            <div class="value-main">@ViewBag.DocType.ToUpper()</div>
+                        </div>
+                        <button class="btn btn-@ViewBag.Theme btn-action shadow-sm"
+                                onclick="openBillingPartial('@ViewBag.DocType')">
+                            <i class="bi bi-plus-lg"></i> Add @ViewBag.DocType
+                        </button>
+                    </div>
+
+                    <!-- CENTER WATERMARK -->
+                    <i class="bi bi-receipt wm-icon text-@ViewBag.Theme"></i>
+                </div>
+
+            </div>
+
+            <!-- TOTAL RECORDS -->
+            <div class="col-md-2">
+                <div class="card modern-card border-0 shadow-sm p-3 text-center card-watermark">
+                    <div class="label-tiny">Total Records</div>
+                    <div class="value-main">@ViewBag.TotalCount</div>
+
+                    <!-- CENTER WATERMARK -->
+                    <i class="bi bi-list-ul wm-icon text-primary"></i>
+                </div>
+
+            </div>
+
+            <!-- TOTAL AMOUNT -->
+            <div class="col-md-4">
+                <div class="card modern-card border-0 shadow-sm p-3 text-center card-watermark">
+                    <div class="label-tiny">Total Amount</div>
+                    <div class="value-main">
+                        ₹ @Convert.ToDecimal(ViewBag.TotalAmount).ToString("N2")
+                    </div>
+
+                    <!-- CENTER WATERMARK -->
+                    <i class="bi bi-currency-rupee wm-icon text-success"></i>
+                </div>
+
+            </div>
+
+        </div>
+        <div class="card modern-card border-0 shadow-sm mb-3">
+    <div class="card-body py-3">
+
+        <div class="row g-3 align-items-end">
+
+            <!-- From Date -->
+            <div class="col-md-3">
+                <label class="label-tiny">From Date</label>
+                  <input type="date" id="filterFromDate" value="@ViewBag.FromDate"
+                       class="form-control form-control-sm" />
+            </div>
+
+            <!-- To Date -->
+            <div class="col-md-3">
+                <label class="label-tiny">To Date</label>
+                   <input type="date" id="filterToDate" value="@ViewBag.ToDate"
+                       class="form-control form-control-sm" />
+            </div>
+
+            <!-- Party -->
+            <div class="col-md-4">
+                <label class="label-tiny">
+                    @(docType == "Purchase" ? "Supplier" : "Customer")
+                </label>
+                        <select id="filterParty" value="@ViewBag.SelectedParty"
+                        class="form-select form-select-sm"></select>
+            </div>
+
+            <!-- Button -->
+            <div class="col-md-2">
+                <button class="btn btn-@ViewBag.Theme w-100"
+                        onclick="applyRegisterFilter()">
+                    <i class="bi bi-search"></i> Filter
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+        <!-- TABLE (SAME POLISH) -->
+        <div class="card modern-card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table id="mainDataTable" class="table table-mod table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Date</th>
+                                <th>Bill No</th>
+                                <th>Party</th>
+                                <th class="text-center">Gross Amount</th>
+                                <th class="text-center">Discount</th>
+                                <th class="text-center">Net Amount</th>
+                                <th class="text-center pe-4">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (DataRow r in ((DataTable)ViewBag.Register).Rows)
+                            {
+                                <tr data-id="@Convert.ToInt32(r["HeaderID"])">
+                                    <td class="ps-4">@Convert.ToDateTime(r["DocDate"]).ToString("dd-MMM-yyyy")</td>
+                                    <td><span class="border fw-bold text-dark">@r["DocNo"]</span></td>
+                                    <td class="fw-bold">@r["PartyName"]</td>
+                                    <td class="text-center">@r["GrandTotal"]</td>
+                                    <td class="text-center">@r["TotalDiscount"]</td>
+                                    <td class="text-center fw-bold text-@ViewBag.Theme">@r["GrandTotal"]</td>
+                                    <td class="text-center pe-4">
+                                        <button class="btn btn-light btn-sm border edit-btn">
+                                            <i class="bi bi-pencil-square text-primary" style="font-size:1.2rem;"></i>
+                                        </button>
+                                        <button class="btn btn-light btn-sm border delete-btn">
+                                            <i class="bi bi-trash3 text-danger" style="font-size:1.2rem;"></i>
+                                        </button>
+                                        <button class="btn btn-light btn-sm border print-btn">
+                                            <i class="bi bi-printer text-dark" style="font-size:1.2rem;"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div id="billingContainer" class="d-none"></div>
+
+@section Scripts {
+    <script>
+        $(document).on("click", ".print-btn", function () {
+
+            let id = $(this).closest("tr").data("id");
+
+            if (!id) {
+                toastr.error("Invoice ID missing.");
+                return;
+            }
+
+            window.open('/Billing/PrintInvoiceHalf?id=' + id, '_blank');
+        });
+        function openBillingPartial(type) {
+            $("#indexContainer").addClass("d-none");
+            $("#billingContainer")
+                .removeClass("d-none")
+                .html('<div class="text-center p-5"><div class="spinner-border"></div></div>')
+                .load('/Billing/GetBillingForm?type=' + type, function (response, status) {
+                    if (status === "success") {
+                        // This triggers the logic inside the partial view
+                        if (typeof initEnterprisePOS === "function") {
+                            initEnterprisePOS();
+                        }
+                    } else {
+                        toastr.error("Failed to load billing screen.");
+                    }
+                });
+        }
+        $(document).ready(function () {
+
+            $("#filterParty").select2({
+                placeholder: "Search...",
+                allowClear: true,
+                ajax: {
+                    url: '/Billing/SearchCustomer',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) {
+                        return {
+                            term: params.term,
+                            userType: '@docType' === 'Purchase'
+                                ? 'Supplier'
+                                : 'Customer'
+                        };
+                    },
+                    processResults: function (data) {
+                        return { results: data };
+                    }
+                }
+            });
+
+        });
+
+        function applyRegisterFilter() {
+
+            let fromDate = $("#filterFromDate").val();
+            let toDate = $("#filterToDate").val();
+            let partyId = $("#filterParty").val();
+
+            let url = '/Billing/Index?type=@docType';
+
+            if (fromDate)
+                url += '&fromDate=' + fromDate;
+
+            if (toDate)
+                url += '&toDate=' + toDate;
+
+            if (partyId)
+                url += '&partyId=' + partyId;
+
+            window.location.href = url;
+        }
+
+        $(document).on("click", ".edit-btn", function () {
+
+            let id = $(this).closest("tr").data("id");
+
+            if (!id) {
+                toastr.error("Invoice ID missing.");
+                return;
+            }
+
+            $("#indexContainer").addClass("d-none");
+            $("#billingContainer")
+                .removeClass("d-none")
+                .html('<div class="text-center p-5"><div class="spinner-border"></div></div>')
+                .load('/Billing/GetBillingFormForEdit?id=' + id, function (response, status) {
+
+                    if (status === "success") {
+
+                        if (typeof initEnterprisePOS === "function") {
+                            initEnterprisePOS();
+                        }
+
+                    } else {
+                        toastr.error("Failed to load invoice.");
+                    }
+                });
+        });
+        // =============================
+        // DELETE BILL
+        // =============================
+       $(document).on("click", ".delete-btn", function () {
+
+    let $row = $(this).closest("tr");
+    let id = $row.data("id");
+
+    if (!id) {
+        toastr.error("Invoice ID missing.");
+        return;
+    }
+
+    let toast = toastr.warning(
+        '<br/><button type="button" class="btn btn-sm btn-danger me-2 confirm-delete">Yes</button>' +
+        '<button type="button" class="btn btn-sm btn-secondary cancel-delete">No</button>',
+        'Are you sure you want to delete this invoice?',
+        {
+            closeButton: true,
+            allowHtml: true,
+            timeOut: 0,
+            extendedTimeOut: 0,
+            tapToDismiss: false,
+            positionClass: "toast-top-right"
+        }
+    );
+
+    // CONFIRM DELETE
+    $(document).off("click", ".confirm-delete").on("click", ".confirm-delete", function () {
+
+        toastr.remove();   // ✅ Properly remove all toasts
+
+        $.ajax({
+            url: '/Billing/DeleteBill',
+            type: 'POST',
+            data: { id: id },
+            success: function (res) {
+
+                if (res.success) {
+
+                    toastr.success(res.message || "Invoice deleted successfully.");
+
+                    $row.fadeOut(300, function () {
+                        $(this).remove();
+                    });
+
+                } else {
+                    toastr.error(res.message || "Unable to delete invoice.");
+                }
+            },
+            error: function () {
+                toastr.error("Server error occurred.");
+            }
+        });
+    });
+
+    // CANCEL
+    $(document).off("click", ".cancel-delete").on("click", ".cancel-delete", function () {
+        toastr.remove();   // ✅ Proper close
+    });
+
+});
+    </script>
+}
+

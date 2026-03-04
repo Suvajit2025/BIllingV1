@@ -1,0 +1,256 @@
+﻿@model ERPv1.Models.InvoiceHeader
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var theme = ViewBag.Theme;
+}
+
+<style>
+    .billing-card {
+        border-radius: 12px;
+        border: none;
+    }
+
+    .table-input {
+        border: 1px solid transparent;
+        background: #f8f9fa;
+        padding: 4px 8px;
+        width: 100%;
+        transition: 0.2s;
+        font-size: 0.85rem;
+        border-radius: 4px;
+    }
+
+        .table-input:focus {
+            background: #fff;
+            border: 1px solid #0d6efd;
+            outline: none;
+            box-shadow: 0 0 5px rgba(13,110,253,0.2);
+        }
+
+    .select2-container--bootstrap-5 .select2-selection {
+        border: none !important;
+        background-color: #f8f9fa !important;
+    }
+
+    .sticky-summary {
+        position: sticky;
+        top: 10px;
+    }
+
+    .small-label {
+        font-size: 0.65rem;
+        font-weight: 800;
+        color: #6c757d;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    #itemTable thead th {
+        background: #212529;
+        color: #fff;
+        font-size: 0.7rem;
+        border: none;
+        padding: 12px;
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <form id="billingForm">
+        <input type="hidden" id="hfDocType" value="@ViewBag.DocType" />
+
+        <div class="card billing-card shadow-sm mb-3" style="border-top: 4px solid @ViewBag.ThemeColor !important;">
+            <div class="card-body d-flex justify-content-between align-items-center py-2">
+                <div>
+                    <h5 class="fw-bold text-@theme mb-0"><i class="bi @ViewBag.Icon me-2"></i> @ViewBag.Title</h5>
+                    <small class="text-muted">FY 2026-27 | New Entry</small>
+                </div>
+                <div class="d-flex gap-2">
+                    @if (ViewBag.DocType != "Proforma")
+                    {
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="OpenImportModal()"><i class="bi bi-search me-1"></i> IMPORT</button>
+                    }
+                    <button type="button" id="btnSaveAll" class="btn btn-@theme btn-sm rounded-pill px-4 fw-bold shadow-sm">SAVE & PRINT</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-9">
+                <div class="card billing-card shadow-sm mb-3">
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label class="small-label">Customer Autocomplete</label>
+                                <select id="ddlCustomer" class="form-select select2-customer" required></select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="small-label">Date</label>
+                                <input type="date" asp-for="DocDate" class="form-control table-input">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small-label">Vehicle / Ref No</label>
+                                <input type="text" class="form-control table-input text-uppercase" placeholder="WB-01...">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="small-label">POS</label>
+                                <input type="text" asp-for="PlaceOfSupply" class="form-control table-input">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card billing-card shadow-sm">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0" id="itemTable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 35%;">Item / Service Name</th>
+                                    <th style="width: 10%;">Qty</th>
+                                    <th style="width: 10%;">Unit</th>
+                                    <th style="width: 15%;">Rate</th>
+                                    <th style="width: 8%;">Disc%</th>
+                                    <th style="width: 8%;">GST%</th>
+                                    <th class="text-end pe-4">Total</th>
+                                    <th style="width: 40px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyItems"></tbody>
+                        </table>
+                    </div>
+                    <div class="p-2 border-top">
+                        <button type="button" class="btn btn-sm text-primary fw-bold" onclick="AddNewRow()">
+                            <i class="bi bi-plus-circle-fill me-1"></i> ADD LINE ITEM
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-3">
+                <div class="card billing-card shadow-sm sticky-summary">
+                    <div class="card-body p-4">
+                        <label class="small-label d-block mb-3 text-center">Billing Summary</label>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted small">Taxable Value</span>
+                            <span id="lblTaxable" class="fw-bold">0.00</span>
+                        </div>
+                        <div class="mb-3">
+                            <label class="small-label text-primary">Extra Discount</label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" id="txtTotalDiscount" class="form-control border-primary" value="0">
+                                <select id="ddlDiscountType" class="form-select border-primary" style="max-width: 65px;">
+                                    <option value="Fixed">₹</option>
+                                    <option value="Percentage">%</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted small">Tax Amount</span>
+                            <span id="lblGST" class="fw-bold">0.00</span>
+                        </div>
+                        <hr>
+                        <div class="text-center py-2">
+                            <h2 class="fw-black text-@theme mb-0" id="lblGrandTotal">₹ 0.00</h2>
+                            <small class="text-muted">Round Off: <span id="lblRound">0.00</span></small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+ 
+
+    <script>
+        $(document).ready(function() {
+            initCustomerSelect();
+            AddNewRow();
+
+            // Auto-calculate on any input change
+            $(document).on('input', '.qty, .rate, .disc, .gst, #txtTotalDiscount', calculateTotal);
+            $(document).on('change', '#ddlDiscountType', calculateTotal);
+
+            // Save Function
+            $("#btnSaveAll").click(saveInvoice);
+
+            // Enter Navigation
+            $(document).on('keydown', 'input, select', function(e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    let $inputs = $(this).closest('form').find(':input:visible:not([readonly])');
+                    $inputs.eq($inputs.index(this) + 1).focus().select();
+                }
+            });
+        });
+
+        function initCustomerSelect() {
+            $("#ddlCustomer").select2({
+                placeholder: "Search Customer...",
+                ajax: { url: '/Billing/SearchCustomer', dataType: 'json', data: p => ({ term: p.term }), processResults: d => ({ results: d }) }
+            });
+        }
+
+        function AddNewRow() {
+            let rowId = Date.now();
+            let html = `
+            <tr class="item-row" id="row_${rowId}">
+                <td class="ps-3"><select class="form-select product-select select2-item" data-id="${rowId}"></select></td>
+                <td><input type="number" class="table-input qty text-center" value="1"></td>
+                <td><span class="unit text-muted small">-</span></td>
+                <td><input type="number" class="table-input rate" value="0"></td>
+                <td><input type="number" class="table-input disc" value="0"></td>
+                <td><input type="number" class="table-input gst" value="18"></td>
+                <td class="text-end pe-4 fw-bold row-taxable">0.00</td>
+                <td><button type="button" class="btn btn-link text-danger p-0" onclick="$(this).closest('tr').remove();calculateTotal();"><i class="bi bi-trash"></i></button></td>
+            </tr>`;
+            $("#tbodyItems").append(html);
+
+            // Init Select2 for this specific row
+            $(`#row_${rowId} .product-select`).select2({
+                placeholder: "Search Item/Service...",
+                ajax: { url: '/Billing/SearchItems', dataType: 'json', data: p => ({ term: p.term }), processResults: d => ({ results: d }) }
+            }).on('select2:select', function(e) {
+                let data = e.params.data;
+                let $row = $(this).closest('tr');
+                $row.find('.rate').val(data.rate);
+                $row.find('.gst').val(data.gst);
+                $row.find('.unit').text(data.unit);
+                calculateTotal();
+                $row.find('.qty').focus().select();
+            }).select2('open');
+        }
+
+        function calculateTotal() {
+            let totalTaxable = 0, totalGST = 0;
+            $(".item-row").each(function() {
+                let q = parseFloat($(this).find(".qty").val()) || 0;
+                let r = parseFloat($(this).find(".rate").val()) || 0;
+                let d = parseFloat($(this).find(".disc").val()) || 0;
+                let g = parseFloat($(this).find(".gst").val()) || 0;
+
+                let taxable = (q * r) - ((q * r) * (d / 100));
+                let gstAmt = taxable * (g / 100);
+                $(this).find(".row-taxable").text(taxable.toFixed(2));
+                totalTaxable += taxable; totalGST += gstAmt;
+            });
+
+            let extraDisc = parseFloat($("#txtTotalDiscount").val()) || 0;
+            if ($("#ddlDiscountType").val() === "Percentage") extraDisc = totalTaxable * (extraDisc/100);
+
+            let netTaxable = totalTaxable - extraDisc;
+            let grandTotal = netTaxable + totalGST;
+            let rounded = Math.round(grandTotal);
+
+            $("#lblTaxable").text(netTaxable.toFixed(2));
+            $("#lblGST").text(totalGST.toFixed(2));
+            $("#lblGrandTotal").text("₹ " + rounded.toFixed(2));
+            $("#lblRound").text((rounded - grandTotal).toFixed(2));
+        }
+
+        function saveInvoice() {
+            // Logic to collect data and post to /Billing/SaveInvoice via Ajax
+            toastr.success("Processing Save...");
+        }
+    </script>
+}

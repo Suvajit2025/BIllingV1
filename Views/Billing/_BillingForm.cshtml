@@ -1,0 +1,1406 @@
+﻿@model ERPv1.Models.InvoiceHeader
+@using Microsoft.AspNetCore.Http
+@inject IHttpContextAccessor HttpContextAccessor
+@{
+	var docType = Model.DocType;
+	var theme = ViewBag.Theme;
+	var docNoDisplay = string.IsNullOrEmpty(Model.DocNo) ? "DRAFT" : Model.DocNo;
+}
+
+<style>
+	/* 1. DASHBOARD THEME: INTER V20 SHARP */
+	:root {
+		--slate-dark: #1e293b;
+		--indigo-accent: #6366f1;
+		--border-color: #e2e8f0;
+	}
+
+	body {
+		background-color: #f8fafc;
+		font-family: 'Inter', sans-serif;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	#pos-shell {
+		height: 88vh;
+		display: flex;
+		flex-direction: column;
+		background: #fff;
+		border-radius: 12px;
+		border: 1px solid var(--border-color);
+		overflow: hidden;
+	}
+
+	/* 2. HEADER */
+	.pos-header {
+		background: var(--slate-dark);
+		color: white;
+		padding: 10px 20px;
+		flex-shrink: 0;
+	}
+
+	.label-tiny {
+		font-size: 0.5rem;
+		font-weight: 500;
+		text-transform: uppercase;
+		letter-spacing: 1.2px;
+		color: #000;
+		display: block;
+		margin-bottom: 2px;
+	}
+
+	/* 3. SCROLLABLE ITEM GRID */
+	.pos-body {
+		flex-grow: 1;
+		overflow-y: auto;
+		background: white;
+	}
+
+	.table-mod thead th {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: #f1f5f9 !important;
+		font-size: 0.6rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		color: #64748b;
+		padding: 12px 8px;
+		border-bottom: 1px solid var(--border-color);
+	}
+
+	.item-row td {
+		padding: 4px 6px !important;
+		vertical-align: middle;
+		border-bottom: 1px solid #f8fafc;
+	}
+
+	/* 4. INPUTS & UNIT BADGE */
+	.grid-input {
+		height: 30px;
+		font-size: 0.78rem;
+		font-weight: 600;
+		text-align: center;
+		border: 1px solid var(--border-color);
+		border-radius: 5px;
+		width: 100%;
+	}
+
+		.grid-input:focus {
+			border-color: var(--indigo-accent);
+			outline: none;
+			box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+		}
+
+	.unit-toggle-btn {
+		font-size: 0.65rem;
+		font-weight: 700;
+		padding: 2px 8px;
+		border: 1px dashed var(--indigo-accent);
+		border-radius: 4px;
+		background: #f5f3ff;
+		color: var(--indigo-accent);
+		cursor: pointer;
+	}
+
+	/* 5. STICKY SETTLEMENT BAR */
+	.pos-footer {
+		background: white;
+		padding: 15px 25px;
+		border-top: 2px solid var(--slate-dark);
+		flex-shrink: 0;
+		box-shadow: 0 -8px 25px rgba(0,0,0,0.05);
+	}
+
+	.total-display {
+		font-size: 1rem;
+		font-weight: 500;
+		color: var(--slate-dark);
+		letter-spacing: -2px;
+		line-height: 1;
+	}
+
+	.hotkey-tag {
+		font-size: 0.6rem;
+		background: #334155;
+		color: #fff;
+		padding: 1px 5px;
+		border-radius: 4px;
+		margin-left: 5px;
+	}
+
+	/* ================================
+	PREMIUM POS FOOTER ENHANCEMENT
+     ================================ */
+
+	.pos-footer {
+		background: #ffffff;
+		border-top: 1px solid #e2e8f0;
+		padding: 20px 25px;
+		box-shadow: 0 -6px 20px rgba(0,0,0,0.04);
+	}
+
+	.total-card {
+		background: linear-gradient(135deg,#f8fafc,#eef2ff);
+		border: 1px solid #e2e8f0;
+		border-radius: 12px;
+		padding: 15px 20px;
+	}
+
+	.total-display {
+		font-size: 2.4rem;
+		font-weight: 700;
+		color: #1e293b;
+		letter-spacing: -1px;
+		line-height: 1.1;
+	}
+
+	.meta-line {
+		font-size: 0.65rem;
+		font-weight: 600;
+		color: #64748b;
+		margin-top: 6px;
+	}
+
+	.btn-complete {
+		background: linear-gradient(90deg,#6366f1,#4f46e5);
+		border: none;
+		font-weight: 700;
+		letter-spacing: 1px;
+		border-radius: 10px;
+		transition: all .25s ease;
+	}
+
+		.btn-complete:hover {
+			transform: translateY(-2px);
+			box-shadow: 0 8px 18px rgba(99,102,241,.3);
+		}
+
+	.unit-conversion {
+		font-size: 9px; /* very small */
+		line-height: 1;
+		opacity: 0.65;
+		margin-top: 2px;
+		letter-spacing: 0.3px;
+		font-weight:400;
+		color:black;
+	}
+</style>
+
+<div id="pos-shell">
+	<div class="pos-header">
+		<input type="hidden" id="hdnHeaderID" value="@Model.HeaderID" />
+		<div class="d-flex justify-content-between align-items-center flex-wrap">
+			<!-- LEFT : Terminal Status -->
+			<div class="fw-bold d-flex align-items-center" style="font-size:0.75rem; letter-spacing:1px;">
+				<i class="bi bi-lightning-fill text-warning me-2"></i> POS TERMINAL READY
+				<span class="ms-2 badge doc-badge
+					@(docType == "Purchase" ? "bg-warning text-dark" : "bg-success")">
+					@docType
+				</span>
+			</div>
+			<!-- CENTER : Purchase Reference (Only for Purchase) -->
+			@if (docType == "Purchase")
+			{
+				<div class="d-flex align-items-center gap-3 mt-2 mt-md-0">
+
+					<div>
+						<label class="label-tiny text-white-50">REF NO</label>
+						<input type="text"
+							   id="txtRefNo"
+							   class="form-control form-control-sm ref-input"
+							   placeholder="Supplier Bill No">
+					</div>
+
+					<div>
+						<label class="label-tiny text-white-50">REF DATE</label>
+						<input type="date"
+							   id="txtRefDate"
+							   class="form-control form-control-sm ref-input">
+					</div>
+
+				</div>
+			}
+
+			<!-- RIGHT : Bill No -->
+			<div class="text-end mt-2 mt-md-0">
+				<div class="label-tiny text-white-50">BILL NO</div>
+				<div class="fw-bold text-info fs-6">
+					@docNoDisplay
+				</div>
+			</div>
+
+		</div>
+
+	</div>
+	<div class="pos-body">
+		<table class="table table-mod mb-0" id="itemTable">
+			<thead>
+				<tr>
+					<th style="width: 40%;" class="ps-4">Product Particulars</th>
+					<th style="width: 10%;" class="text-center">Unit</th>
+					<th style="width: 12%;" class="text-center">MRP(₹)</th>
+					<th style="width: 12%;" class="text-center">Rate(₹)</th>
+					<th style="width: 10%;" class="text-center">Qty</th>
+					<th style="width: 8%;" class="text-center text-primary">Free</th>
+					<th style="width: 8%;" class="text-center">Disc%</th>
+					<th style="width: 12%;" class="text-end pe-4">Amount(₹)</th>
+					<th style="width: 40px;"></th>
+				</tr>
+			</thead>
+			<tbody id="tbodyItems"></tbody>
+		</table>
+	</div>
+	<div class="pos-footer">
+		<div class="row align-items-center gy-3">
+			<!-- DISCOUNT -->
+			<div class="col-lg-2 border-end px-lg-2">
+				<div class="label-tiny">
+					Overall Discount
+					<span id="discModeText">(₹)</span>
+					<span class="hotkey-tag">F1</span>
+				</div>
+
+				<div class="input-group input-group-sm mt-2">
+					<input type="number"id="txtTotalDiscount"class="form-control grid-input fw-bold border-primary" value="0"> 
+					<button type="button"class="btn btn-outline-primary fw-bold" id="btnToggleDiscMode">₹</button>
+				</div>
+			</div>
+			<!-- CUSTOMER -->
+			<div class="col-lg-4 border-end pe-lg-2">
+				<div class="label-tiny text-primary">
+					Customer Selection
+					<span class="hotkey-tag">F10</span>
+				</div>
+
+				<div class="input-group input-group-sm mt-2">
+					<select id="ddlCustomer"
+							class="form-select border-primary shadow-none"></select>
+				</div>
+			</div>
+			<!-- TOTAL CARD -->
+			<div class="col-lg-3 px-lg-2">
+				<div class="total-card text-end">
+
+					<div class="label-tiny">Net Payable Amount</div>
+
+					<div class="total-display"
+						 id="lblGrandTotal">
+						0.00
+					</div>
+
+					<div class="meta-line">
+						<span>Items: <b id="rowCounter">0</b></span>
+						<span class="mx-2">|</span>
+						<span>Round: <b id="lblRound">0.00</b></span>
+					</div>
+
+				</div>
+			</div>
+
+			<!-- ACTION -->
+			<div class="col-lg-3">
+				<button type="button"
+						id="btnSaveAll"
+						class="btn btn-complete w-100 py-3">
+					<i class="bi bi-printer-fill me-2"></i>
+					COMPLETE & PRINT
+				</button>
+			</div>
+
+		</div>
+
+	</div>
+
+	<!-- QUICK CUSTOMER MODAL -->
+	<div class="modal fade" id="quickCustomerModal" tabindex="-1">
+		<div class="modal-dialog modal-sm modal-dialog-centered">
+			<div class="modal-content">
+
+				<div class="modal-header">
+					<h6 class="modal-title fw-bold">Add New Customer</h6>
+					<button type="button" class="btn-close"
+							data-bs-dismiss="modal"></button>
+				</div>
+
+				<div class="modal-body">
+
+					<div class="mb-2">
+						<label class="label-tiny">Customer Name</label>
+						<input type="text"
+							   id="qcName"
+							   class="form-control form-control-sm">
+					</div>
+
+					<div class="mb-2">
+						<label class="label-tiny">Mobile</label>
+						<input type="text"
+							   id="qcMobile"
+							   class="form-control form-control-sm">
+					</div>
+
+				</div>
+
+				<div class="modal-footer">
+					<button class="btn btn-primary btn-sm w-100"
+							onclick="saveQuickCustomer()">
+						Save & Continue
+					</button>
+				</div>
+
+			</div>
+		</div>
+	</div>
+
+
+</div>
+<script>
+	/* =========================================================
+	   GLOBAL STATE
+	========================================================= */
+	let docType = '@Model.DocType';
+	let currentDiscMode = 'AMT';
+	let isPartyModalOpen = false;
+
+	/* =========================================================
+	   INIT
+	========================================================= */
+	$(document).ready(function () {
+		initEnterprisePOS();
+	});
+
+	/* =========================================================
+	   INIT
+	========================================================= */
+	function initEnterprisePOS() {
+
+		initCustomerSelect();
+
+		let headerId = parseInt($("#hdnHeaderID").val() || 0);
+
+		if (headerId > 0) {
+
+			// 🔥 EDIT MODE
+			loadExistingInvoice();
+
+		} else {
+
+			// 🔥 ADD MODE
+			$("#tbodyItems").empty();
+			AddNewRow(false);
+
+			if (docType === "Purchase") {
+				setTimeout(() => {
+					$("#txtRefNo").focus().select();
+				}, 300);
+			} else {
+				setTimeout(() => {
+					$('.product-select').first().select2('open');
+				}, 400);
+			}
+		}
+
+		bindEvents();
+	}
+	function loadExistingInvoice() {
+		/* =========================================
+		   1️⃣ RESTORE HEADER DATA
+		========================================= */
+		let header = @Html.Raw(Json.Serialize(Model));
+		console.log(header);
+		if (header.refNo)
+		$("#txtRefNo").val(header.refNo);
+
+		if (header.refDate)
+			$("#txtRefDate").val(header.refDate.split('T')[0]);
+
+		$("#txtTotalDiscount").val(header.totalDiscount || 0);
+
+		if (header.customerID && header.customerName) {
+			let option = new Option(header.customerName, header.customerID, true, true);
+			$("#ddlCustomer").append(option).trigger('change');
+		}
+
+		/* =========================================
+		   2️⃣ RESTORE ITEM ROWS
+		========================================= */
+		let items = @Html.Raw(Json.Serialize(Model.InvoiceItems));
+
+		if (!items || items.length === 0)
+			return;
+
+		$("#tbodyItems").empty();
+
+		items.forEach(function (item) {
+
+			AddNewRow(false);
+
+			let $tr = $(".item-row").last();
+
+			/* ============================
+			   1️⃣ Insert product manually
+			============================ */
+			let option = new Option(item.productName, item.productID, true, true);
+			$tr.find(".product-select")
+			   .append(option)
+			   .trigger("change");
+
+			/* ============================
+			   2️⃣ Restore ALL attributes
+			============================ */
+			$tr.attr({
+				"data-item-selected": "1",
+				"data-active": item.unit,
+				"data-conv": item.conversion,
+				"data-prate": item.purchaseRate,
+				"data-srate": item.saleRate,
+				"data-mrp": item.mRP,
+				"data-punit": item.primaryUnitName,     // must come from SP
+				"data-sunit": item.secondaryUnitName,   // must come from SP
+				'data-punitid':item.unitId,
+	            'data-sunitid': item.secUnitId || null,
+			});
+
+			/* ============================
+			   3️⃣ Restore Unit Button Text
+			============================ */
+			let unitText = item.unit === "P"
+				? item.primaryUnitName
+				: item.secondaryUnitName;
+
+			$tr.find(".unit-toggle-btn").text(unitText);
+
+			/* ============================
+			   4️⃣ Restore Conversion Text
+			============================ */
+			if (item.secondaryUnitName && item.secondaryUnitName !== "-") {
+				$tr.find(".unit-conversion")
+				   .text(`1 ${item.primaryUnitName} = ${parseFloat(item.conversion).toFixed(4)} ${item.secondaryUnitName}`);
+			}
+
+			/* ============================
+			   5️⃣ Restore Qty Based On Active Unit
+			============================ */
+			let qty = item.unit === "P"
+				? item.primaryQty
+				: item.secondaryQty;
+
+			$tr.find(".qty-input").val(qty);
+
+			/* ============================
+			   6️⃣ Restore Rate & MRP
+			============================ */
+			$tr.find(".rate-input").val(parseFloat(item.rate).toFixed(2));
+			$tr.find(".mrp-input").val(parseFloat(item.mRP || 0).toFixed(2));
+			$tr.find(".free-input").val(parseFloat(item.freeQty || 0).toFixed(2));
+			/* ============================
+			   7️⃣ Restore Discount
+			============================ */
+			$tr.find(".disc-input").val(parseFloat(item.discount || 0));
+
+		});
+
+		$("#rowCounter").text($(".item-row").length);
+
+		calculateTotal();
+	}
+	/* =========================================================
+	   FLOW CONTROLLER (NAVIGATION LOGIC)
+	========================================================= */
+	function bindEvents() {
+		$(document).off('.posFlow');
+		/* ============================================
+	   PURCHASE HEADER NAVIGATION (ADD HERE)
+	============================================ */
+	if (docType === "Purchase") {
+
+		$(document).on('keydown.posFlow', '#txtRefNo', function (e) {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				$("#txtRefDate").focus();
+			}
+		});
+
+		$(document).on('keydown.posFlow', '#txtRefDate', function (e) {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				$('.product-select').first().select2('open');
+			}
+		});
+	}
+    // Main Navigation: Handles Enter key across the grid
+	$(document).on('keydown.posFlow', '.grid-input, .select2-selection', function (e) {
+
+		if (e.key !== "Enter") return;
+
+		let $tr = $(this).closest('tr');
+		if ($tr.length === 0) return;
+
+		e.preventDefault();
+
+		let isItemSelected = $tr.attr('data-item-selected') === '1';
+		let enterAttempted = $tr.attr('data-enter-attempted') === '1';
+
+		let $inputs = $tr.find('.grid-input:visible');
+		let idx = $(this).hasClass('grid-input') ? $inputs.index(this) : -1;
+
+		/* =====================================================
+			CASE 1: EMPTY ROW
+		===================================================== */
+		if (!isItemSelected) {
+
+			// 🚨 SECOND ENTER → EXIT GRID
+			if (enterAttempted) {
+				$tr.removeAttr('data-enter-attempted');
+				$("#txtTotalDiscount").focus().select();
+				return;
+			}
+
+			// FIRST ENTER → TRY PRODUCT SELECT
+			$tr.attr('data-enter-attempted', '1');
+			$tr.find('.product-select').select2('open');
+			return;
+		}
+
+		/* =====================================================
+			CASE 2: VALID ROW → MOVE INSIDE ROW
+		===================================================== */
+		if (idx >= 0 && idx < $inputs.length - 1) {
+			$inputs.eq(idx + 1).focus().select();
+			return;
+		}
+
+		/* =====================================================
+			CASE 3: LAST COLUMN (DISC%) → ADD NEW ROW
+		===================================================== */
+		AddNewRow(true);
+	});
+
+		/* ================= ESC KEY ================= */
+		$(document).on('keydown.posFlow', function (e) {
+
+			if (e.key !== 'Escape') return;
+
+			let $activeRow = $('tr.item-row:focus-within');
+
+			if ($activeRow.length) {
+
+				let isItemSelected = $activeRow.attr('data-item-selected') === '1';
+
+				// ESC works only for EMPTY ROW
+				if (!isItemSelected) {
+
+					// Close Select2 safely
+					let $select = $activeRow.find('.product-select');
+					if ($select.length && $select.data('select2')) {
+						$select.select2('close');
+					}
+
+					$("#txtTotalDiscount").focus().select();
+				}
+			}
+		});
+
+		/* ================= FOOTER ================= */
+		$(document).on('keydown.posFlow', '#txtTotalDiscount', function (e) {
+			if (e.key !== 'Enter') return;
+			e.preventDefault();
+			$('#ddlCustomer').select2('open');
+		});
+
+		$(document).on('keydown.posFlow', '#btnSaveAll', function (e) {
+			if (e.key !== 'Enter') return;
+			e.preventDefault();
+			e.stopPropagation();
+
+			// Safety: do not fire if disabled or already saving
+			if ($(this).prop('disabled')) return;
+
+			// Trigger save
+			$(this).trigger('click');
+		});
+
+		$(document).on('click', '#btnSaveAll', function () {
+			saveInvoice();
+		});
+		// Dynamic Calculation on Input
+		$(document).on('input', '.grid-input, #txtTotalDiscount', function() {
+			calculateTotal();
+		});
+		/* ================= STOCK VALIDATION ================= */
+		$(document).on('input.posFlow', '.qty-input', function () {
+
+			if (docType !== "Sales") return;
+
+			let $tr = $(this).closest('tr');
+			let itemArr = $tr.find(".product-select").select2("data");
+			if (!itemArr.length) return;
+
+			let item = itemArr[0];
+			let active = $tr.attr('data-active');
+			let conv = parseFloat($tr.attr('data-conv')) || 1;
+			let qty = parseFloat($(this).val()) || 0;
+
+			let available = active === "P"
+				? parseFloat(item.currentStock || 0)
+				: parseFloat(item.currentSecondaryStock || 0);
+
+			if (qty > available) {
+				$(this).val(available);
+
+				alert(`Stock limit exceeded.\nAvailable: ${available}`);
+			}
+		});
+		// Discount Mode Toggle
+		$("#btnToggleDiscMode").off().on('click', function () {
+			currentDiscMode = (currentDiscMode === 'AMT') ? 'PER' : 'AMT';
+			$(this).text(currentDiscMode === 'AMT' ? '₹' : '%');
+			$("#discModeText").text(`(${$(this).text()})`);
+			calculateTotal();
+		});
+
+		// Global Shortcuts
+		$(document).on('keydown.posFlow', function (e) {
+			if (e.key === "F2") { e.preventDefault(); AddNewRow(true); }
+			if (e.key === "F10") { e.preventDefault(); $('#ddlCustomer').select2('open'); }
+			if (e.ctrlKey && e.key.toLowerCase() === 's') {
+				e.preventDefault();
+				$("#btnSaveAll").click();
+			}
+		});
+	}
+
+	/* =========================================================
+	   ADD ROW
+	========================================================= */
+	function AddNewRow(shouldFocus) {
+		let rowId = Date.now() + Math.floor(Math.random() * 100);
+
+		let rowHtml = `
+		<tr class="item-row" id="row_${rowId}" data-item-selected="0"  data-enter-attempted="0" data-conv="1" data-punit="Nos" data-sunit="-" data-active="P" data-srate="0" data-prate="0">
+			<td class="ps-4">
+				<select class="form-select product-select border-0 shadow-none" style="width:100%"></select>
+			</td>
+			<td class="text-center">
+				<span class="unit-toggle-btn" onclick="toggleUnit(this)">Nos</span>
+				<div class="unit-conversion"></div>
+			</td>
+			<td><input type="number" class="grid-input mrp-input" value="0" step="0.01" readonly></td>
+			<td><input type="number" class="grid-input rate-input" value="0" step="0.01"></td>
+			<td><input type="number" class="grid-input qty-input" value="1"></td>
+			<td><input type="number" class="grid-input free-input" value="0"></td>
+			<td><input type="number" class="grid-input disc-input" value="0"></td>
+			<td class="text-end pe-4 fw-bold row-total">0.00</td>
+			
+			<td class="text-center">
+				<i class="bi bi-trash3 text-danger"
+				   style="font-size: 1.4rem; cursor:pointer;"
+				   onclick="RemoveRow(this)"></i>
+			</td>
+		</tr>`;
+
+		$("#tbodyItems").append(rowHtml);
+		$("#rowCounter").text($(".item-row").length);
+
+		let $select = $(`#row_${rowId} .product-select`);
+
+		$select.select2({
+			placeholder: "SEARCH ITEM...",
+			minimumInputLength: 0,
+			ajax: {
+				url: '/Billing/SearchItems',
+				dataType: 'json',
+				delay: 200,
+				data: function (params) {
+					return {
+						term: params.term || ""   // send empty when first open
+					};
+				},
+				processResults: d => ({ results: d })
+			},
+			templateResult: function (item) {
+
+			if (!item.id) return item.text;
+
+			let stock = item.currentStock || 0;
+			let reorder = item.reorder || 0;
+
+			let color = stock <= 0 ? "text-danger"
+				: stock <= reorder ? "text-warning"
+				: "text-success";
+
+			return $(`
+				<div class="d-flex justify-content-between">
+					<span>${item.text}</span>
+					<span class="${color} fw-bold">
+						${stock}
+					</span>
+				</div>
+			`);
+		}
+		});
+
+		$select.on('select2:select', function (e) {
+			let d = e.params.data;
+			let $tr = $(this).closest('tr');
+			 console.log("SELECTED ITEM:", d);
+			if (docType === "Sales" && (d.currentStock || 0) <= 0) {
+			alert("Item is out of stock.");
+			$tr.remove();
+			AddNewRow(true);
+			return;
+			}
+
+			//$tr.attr('data-item-selected', '1');
+			let saleRate = parseFloat(d.saleRate) || 0;
+			let purchaseRate = parseFloat(d.purchaseRate) || 0;
+			let mrp = parseFloat(d.mrp) || 0;
+			$tr.attr({
+				'data-item-selected': '1',
+				'data-conv': d.conv || 1,
+				'data-punitid': d.unitId,        // 🔥 ADD THIS
+	            'data-sunitid': d.secUnitId || 0,  // 🔥 ADD THIS
+				'data-punit': d.unit || 'Nos',
+				'data-sunit': d.secUnit || '-',
+				'data-srate': saleRate,
+				'data-prate': purchaseRate,
+				'data-mrp': mrp,
+				'data-active': 'P'
+			});
+			$tr.attr({
+					'data-item-selected': '1'
+				}).removeAttr('data-enter-attempted');
+			let $unitBtn = $tr.find('.unit-toggle-btn');
+			let baseRate = docType === "Purchase" ? purchaseRate : saleRate;
+			/* 🔥 SALES → DEFAULT SECONDARY */
+				if (docType === "Sales" && d.secUnit && d.secUnit !== "-") {
+
+				// FMCG: Sale rate already packet-based
+				$tr.attr('data-active', 'S');
+				$unitBtn.text(d.secUnit);
+
+				$tr.find('.rate-input').val(saleRate.toFixed(2));
+			} else {
+				$tr.attr('data-active', 'P');
+				$unitBtn.text(d.unit);
+				$tr.find('.rate-input').val(baseRate.toFixed(2));
+				
+			}
+			 /* ==========================================
+			   5️⃣ SHOW CONVERSION UNDER UNIT
+			========================================== */
+
+			if (d.secUnit && d.secUnit !== "-") {
+				let conversionText = `1 ${d.unit} = ${d.conv.toFixed(4)} ${d.secUnit}`;
+				$tr.find('.unit-conversion').text(conversionText);
+			} else {
+				$tr.find('.unit-conversion').text("");
+			}
+			$tr.find('.mrp-input').val(mrp.toFixed(2));
+			$tr.find('.rate-input').focus().select();
+
+			calculateTotal();
+		});
+
+		if (shouldFocus) {
+			setTimeout(() => {
+				$select.select2('open');
+				$select.select2('search', ''); // trigger load
+			}, 100);
+		}
+	}
+
+	/* =========================================================
+	   UNIT TOGGLE
+	========================================================= */
+	function toggleUnit(el) {
+
+		let $tr = $(el).closest('tr');
+		let sUnit = $tr.attr('data-sunit');
+		if (!sUnit || sUnit === '-') return;
+
+		let conv = parseFloat($tr.attr('data-conv')) || 1;
+
+		let active = $tr.attr('data-active') === 'P' ? 'S' : 'P';
+		$tr.attr('data-active', active);
+
+		let newRate;
+
+		if (docType === "Sales") {
+
+			let saleRate = parseFloat($tr.attr('data-srate')) || 0;
+
+			newRate = active === 'S'
+				? saleRate
+				: saleRate * conv;
+
+		} else {
+
+			let purchaseRate = parseFloat($tr.attr('data-prate')) || 0;
+
+			newRate = active === 'P'
+				? purchaseRate
+				: purchaseRate / conv;
+		}
+
+		$(el).text(active === 'P'
+			? $tr.attr('data-punit')
+			: $tr.attr('data-sunit'));
+
+		$tr.find('.rate-input').val(newRate.toFixed(2));
+		calculateTotal();
+	}
+	/* =========================================================
+	   CALCULATION
+	========================================================= */
+	function calculateTotal() {
+
+		let sub = 0;
+
+		$(".item-row[data-item-selected='1']").each(function () {
+
+			let $tr = $(this);
+
+			let q = parseFloat($tr.find(".qty-input").val()) || 0;
+			let r = parseFloat($tr.find(".rate-input").val()) || 0;
+			let d = parseFloat($tr.find(".disc-input").val()) || 0;
+			let mrp = parseFloat($tr.find(".mrp-input").val()) || 0;
+
+			/* ============================
+			   FMCG UNIT-SAFE MRP CHECK
+			============================ */
+
+			if (docType === "Sales" && mrp > 0) {
+
+				let active = $tr.attr('data-active');          // P or S
+				let conv = parseFloat($tr.attr('data-conv')) || 1;
+
+				// Convert MRP according to active unit
+				let allowedRate = active === 'S'
+					? mrp              // packet
+					: mrp * conv;      // case
+
+				if (r > allowedRate) {
+					r = allowedRate;
+					$tr.find(".rate-input").val(allowedRate.toFixed(2));
+				}
+			}
+
+			let gross = q * r;
+			let rowAmt = gross - (gross * (d / 100));
+
+			$tr.find(".row-total").text(rowAmt.toFixed(2));
+			sub += rowAmt;
+		});
+
+		let discInput = parseFloat($("#txtTotalDiscount").val()) || 0;
+
+		let discAmount = currentDiscMode === 'PER'
+			? sub * (discInput / 100)
+			: discInput;
+
+		let final = sub - discAmount;
+		let rounded = Math.round(final);
+
+		$("#lblGrandTotal").text(rounded.toFixed(2));
+		$("#lblRound").text((rounded - final).toFixed(2));
+	}
+	/* =========================================================
+	   CUSTOMER SELECT & QUICK ADD
+	========================================================= */
+	function initCustomerSelect() {
+		let userType = (docType === "Purchase") ? "Supplier" : "Customer";
+		let placeholderText = `SEARCH ${userType.toUpperCase()} (F10)...`;
+
+		$("#ddlCustomer").select2({
+			placeholder: placeholderText,
+			minimumInputLength: 1,
+			ajax: {
+				url: '/Billing/SearchCustomer',
+				dataType: 'json',
+				delay: 200,
+				data: p => ({ term: p.term, userType: userType }),
+				processResults: (data, params) => {
+					if (!data || data.length === 0) {
+						return { results: [{ id: "ADD_NEW", text: `➕ Add New ${userType} "${params.term}"` }] };
+					}
+					return { results: data };
+				}
+			}
+		});
+
+		$('#ddlCustomer').on('select2:select', function (e) {
+			if (e.params.data.id === 'ADD_NEW') {
+			$("#ddlCustomer").select2('close');
+			setTimeout(() => openQuickCustomerModal(e.params.data.text), 80);
+			} else {
+				$("#btnSaveAll").focus();
+			}
+		});
+	}
+
+	/* =========================================================
+	   QUICK ADD MODAL
+	========================================================= */
+
+	function openQuickCustomerModal(displayText) {
+
+		let userType = docType === 'Purchase' ? 'Supplier' : 'Customer';
+		let name = displayText.split('"')[1] || '';
+
+			isPartyModalOpen = true;
+
+		$("#quickCustomerModal .modal-title").text(`Add New ${userType}`);
+		$("#qcName").val(name);
+		$("#qcMobile").val('');
+
+		let modalEl = document.getElementById('quickCustomerModal');
+		let modal = bootstrap.Modal.getOrCreateInstance(modalEl, {
+			backdrop: 'static',
+			keyboard: false
+		});
+
+		modal.show();
+
+		modalEl.addEventListener('shown.bs.modal', function focusOnce() {
+			forceFocus('#qcName');
+			modalEl.removeEventListener('shown.bs.modal', focusOnce);
+		});
+	}
+	/* =========================================================
+	   FORCE FOCUS (BEATS SELECT2 + BOOTSTRAP)
+	========================================================= */
+	function forceFocus(selector) {
+		let el = document.querySelector(selector);
+		if (!el) return;
+
+		let tries = 0;
+		let i = setInterval(() => {
+			el.focus();
+			el.select();
+			tries++;
+			if (document.activeElement === el || tries > 15) {
+				clearInterval(i);
+			}
+		}, 30);
+	}
+
+	/* =========================================================
+	   MODAL KEYBOARD CONTROL
+	========================================================= */
+	$(document).on('keydown', function (e) {
+
+		if (!isPartyModalOpen) return;
+
+		if (e.key === 'Escape') {
+			closeQuickPartyModal();
+		}
+
+		if (e.key === 'Enter') {
+
+			if (document.activeElement.id === 'qcName') {
+				e.preventDefault();
+				$("#qcMobile").focus();
+			}
+
+			else if (document.activeElement.id === 'qcMobile') {
+				e.preventDefault();
+				saveQuickCustomer();
+			}
+		}
+	});
+
+
+	/* =========================================================
+	   SAVE QUICK PARTY
+	========================================================= */
+	function saveQuickCustomer() {
+
+		let name = $("#qcName").val().trim();
+		let mobile = $("#qcMobile").val().trim();
+		let userType = docType === 'Purchase' ? 'Supplier' : 'Customer';
+
+		// ================= NAME VALIDATION =================
+		if (!name) {
+			alert("Name is required.");
+			forceFocus('#qcName');
+			return;
+		}
+
+		if (name.length < 3) {
+			alert("Name must be at least 3 characters.");
+			forceFocus('#qcName');
+			return;
+		}
+
+		// ================= MOBILE VALIDATION =================
+		if (mobile) {
+			// Allow only digits
+			if (!/^\d+$/.test(mobile)) {
+				alert("Mobile number must contain digits only.");
+				forceFocus('#qcMobile');
+				return;
+			}
+
+			// Indian mobile number validation
+			if (!/^[6-9]\d{9}$/.test(mobile)) {
+				alert("Enter a valid 10-digit mobile number.");
+				forceFocus('#qcMobile');
+				return;
+			}
+		}
+
+		// ================= AJAX SAVE =================
+		$.post('/Billing/CreateParty', { name, mobile, userType }, function (res) {
+
+			if (res && res.id) {
+
+				let opt = new Option(res.text, res.id, true, true);
+				$("#ddlCustomer").append(opt).trigger('change');
+
+				closeQuickPartyModal();
+				$("#btnSaveAll").focus();
+			}
+			else {
+				alert("Unable to save. Please try again.");
+			}
+		})
+		.fail(function () {
+			alert("Server error while saving customer.");
+		});
+	}
+	function RemoveRow(btn) {
+		if ($(".item-row").length > 1) {
+			$(btn).closest('tr').remove();
+			calculateTotal();
+			$("#rowCounter").text($(".item-row").length);
+		}
+	}
+		/* =========================================================
+	   CLOSE MODAL SAFELY
+	========================================================= */
+
+	function closeQuickPartyModal() {
+
+		let modalEl = document.getElementById('quickCustomerModal');
+		let modal = bootstrap.Modal.getInstance(modalEl);
+
+		if (modal) modal.hide();
+
+		isPartyModalOpen = false;
+	}
+	
+
+	let isSaving = false;
+
+	function saveInvoice() {
+	  if (isSaving) return;
+
+	  // ---------- helpers ----------
+	  const n = (v, d = 0) => {
+		if (v === null || v === undefined) return d;
+		if (typeof v === "string") v = v.trim();
+		const x = Number(v);
+		return Number.isFinite(x) ? x : d;
+	  };
+
+	  const i = (v, d = 0) => {
+		const x = parseInt(v, 10);
+		return Number.isFinite(x) ? x : d;
+	  };
+
+	  const bad = (x) => (typeof x === "number" && !Number.isFinite(x)) || x === undefined;
+
+	  try {
+		// 1) Build details
+		const details = [];
+		let rowNo = 0;
+
+		$(".item-row[data-item-selected='1']").each(function () {
+		  rowNo++;
+
+		  const $tr = $(this);
+		  const itemArr = $tr.find(".product-select").select2("data");
+		  const item = itemArr && itemArr.length ? itemArr[0] : null;
+
+		  if (!item) return; // safety
+
+		  const active = ($tr.attr("data-active") || "P").toUpperCase(); // P/S
+
+		  // conv must exist and be valid (DO NOT default to 1 silently)
+		  const convRaw = $tr.attr("data-conv");
+		  const conv = n(convRaw, NaN);
+
+		  if (!Number.isFinite(conv) || conv <= 0) {
+			console.error("Invalid conversion factor", { rowNo, convRaw, item });
+			throw `Row ${rowNo}: Conversion factor missing/invalid. Please reselect the product.`;
+		  }
+
+		  const qty = n($tr.find(".qty-input").val(), 0);
+		  const free = n($tr.find(".free-input").val(), 0);
+		  const rate = n($tr.find(".rate-input").val(), 0);
+		  const mrp = n($tr.find(".mrp-input").val(), 0);
+		  const discPer = n($tr.find(".disc-input").val(), 0);
+
+		  if (qty <= 0) {
+			$tr.find(".qty-input").focus().select();
+			throw `Row ${rowNo}: Qty must be greater than 0.`;
+		  }
+		  if (discPer < 0 || discPer > 100) {
+			$tr.find(".disc-input").focus().select();
+			throw `Row ${rowNo}: Disc% must be between 0 and 100.`;
+		  }
+
+		  // Sales rule: Rate <= MRP (if MRP exists)
+		  if (docType === "Sales" && mrp > 0 && rate > mrp) {
+			$tr.find(".rate-input").focus().select();
+			throw `Row ${rowNo}: Rate cannot exceed MRP.`;
+		  }
+
+		  // Normalize qty into Primary/Secondary based on Active unit:
+		  // Conversion rule (as per your master data):
+		  //   1 Primary = conv Secondary
+		  // So:
+		  //   SecondaryQty = PrimaryQty * conv
+		  //   PrimaryQty  = SecondaryQty / conv
+		  let primaryQty = 0, secondaryQty = 0,freeSecondary = 0,freePrimary = 0;
+
+		// Safety
+		if (!conv || conv === 0) conv = 1;
+
+		// 1️⃣ Calculate Paid Quantity
+		if (active === "P") {
+			// User typed PRIMARY
+			primaryQty = qty;
+			secondaryQty = qty * conv;
+		} else {
+			// User typed SECONDARY
+			secondaryQty = qty;
+			primaryQty = qty / conv;
+		}
+
+		// 2️⃣ FREE IS ALWAYS SECONDARY
+		freeSecondary = free;          // Free entered as PCS always
+		freePrimary = freeSecondary / conv;
+
+		// 3️⃣ Final Totals
+		let totalSecondary = secondaryQty + freeSecondary;
+		let totalPrimary = primaryQty + freePrimary;
+
+		  // Amounts based on UI logic (qty/rate in active unit)
+		  const gross = qty * rate;
+		  const lineDiscAmt = gross * (discPer / 100);
+		  const taxable = gross - lineDiscAmt;
+
+		  // These must come from SearchItems for every item (ensure backend returns them)
+	      const unitId = i($tr.attr("data-punitid"), 0);
+	      const secUnitId = i($tr.attr("data-sunitid"), 0);
+		  const gstPer = n(item.gstPer, 0);
+
+		  if (unitId <= 0) {
+			console.error("Missing unitId from SearchItems result", { rowNo, item });
+			throw `Row ${rowNo}: UnitId missing from item master. Fix SearchItems to return unitId/secUnitId.`;
+		  }
+		  // secUnitId can be 0 if product has no secondary unit
+
+		  // For now GST split kept 0 (you may compute on server)
+		  const gstAmt = taxable * (gstPer / 100);
+		  const lineTotal = taxable + gstAmt;
+
+		  const d = {
+			ProductID: i(item.id, 0),
+
+			ActiveUnit: active,
+			Conversion: conv,
+
+			PrimaryUnit: unitId,
+			SecondaryUnit: secUnitId,
+
+			PrimaryQty: n(primaryQty, 0),
+			SecondaryQty: n(secondaryQty, 0),
+			FreeQty: n(free, 0), // keep as entered (active unit) - SP stores it
+			TotalQty: n(totalPrimary, 0), // IMPORTANT: in PRIMARY unit (for stock ledger)
+			StockQty: n(totalPrimary, 0),
+
+			MRP: n(mrp, 0),
+			PurchaseRate: n(item.purchaseRate, 0),
+			SaleRate: n(item.saleRate, 0),
+
+			ActualRate: n(rate, 0),
+			GSTPercentage: n(gstPer, 0),
+
+			Discount: n(discPer, 0),     // Disc%
+			NetAmount: n(taxable, 0),    // taxable
+			LineTotal: n(lineTotal, 0),  // taxable + gst (if any)
+
+			CGSTAmount: 0,
+			SGSTAmount: 0,
+			IGSTAmount: 0
+		  };
+
+		  if (d.ProductID <= 0) throw `Row ${rowNo}: Invalid ProductID. Please reselect product.`;
+
+		  // Hard validation: no NaN/undefined allowed
+		  for (const k in d) {
+			if (bad(d[k])) {
+			  console.error("Invalid field in detail row", { rowNo, field: k, value: d[k], detail: d });
+			  throw `Row ${rowNo}: Invalid value in ${k}. Please reselect product / check qty-rate.`;
+			}
+		  }
+
+		  details.push(d);
+		});
+
+		if (!details.length) {
+		  alert("Please add at least one item.");
+		  $(".product-select").first().select2("open");
+		  return;
+		}
+
+		// 2) Header
+		const discountValue = n($("#txtTotalDiscount").val(), 0);
+		const customerId = $("#ddlCustomer").val();
+		const refNo = $("#txtRefNo").length ? $("#txtRefNo").val().trim() : null;
+	     const refDateRaw = $("#txtRefDate").length ? $("#txtRefDate").val() : null;
+
+	    // Convert to ISO (important for ASP.NET model binding)
+	    const refDate = refDateRaw
+		? new Date(refDateRaw).toISOString()
+		: null;
+		const headerId = parseInt($("#hdnHeaderID").val() || 0);
+		const existingDocDate = '@Model.DocDate'
+		? new Date('@Model.DocDate').toISOString()
+		: null;
+		const header = {
+		  HeaderID: headerId,
+		  FYID: 0,
+		  DocType: docType,
+		  DocNo: '@Model.DocNo',
+		  DocPrefix: null,
+		  DocDate: headerId > 0
+		? existingDocDate
+		: new Date().toISOString(),
+		  RefNo: refNo,
+	      RefDate: refDate,
+		  CustomerID: customerId ? i(customerId, 0) : null,
+		  VehicleNo: "",
+		  PlaceOfSupply: "",
+
+		  DiscountMode: currentDiscMode, // AMT / PER
+		  DiscountValue: discountValue,
+
+		  TotalTaxableValue: 0,
+		  TotalGST: 0,
+		  TotalDiscount: 0,
+		  RoundingOff: 0,
+		  GrandTotal: 0,
+		  NetAmount: 0,
+
+		  CreatedBy: ""
+		};
+
+		const payload = { header, details };
+
+		// 3) Final JSON safety (prevents req=null)
+		const json = JSON.stringify(payload);
+		if (json.includes("NaN") || json.includes("undefined")) {
+		  console.error("Payload contains NaN/undefined -> invalid JSON for model binding", json);
+		  alert("Invalid values found in rows (NaN/undefined). Check last added items.");
+		  return;
+		}
+
+		// 4) Submit
+		isSaving = true;
+		const $btn = $("#btnSaveAll");
+		const oldHtml = $btn.html();
+		$btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-2"></span>SAVING...');
+
+		$.ajax({
+		  url: "/Billing/SaveInvoice",
+		  type: "POST",
+		  contentType: "application/json; charset=utf-8",
+		  dataType: "json",
+		  data: json,
+		  success: function (res) {
+			if (!res || !res.success) {
+			  alert(res?.message || "Save failed.");
+			  return;
+			}
+
+			// Purchase: no print, reset and ready new bill
+			if (docType === "Purchase") {
+			  resetPOSForNewBill();
+			  return;
+			}
+
+			// Sales/TaxInvoice: print
+			if (res.printUrl) window.open(res.printUrl, "_blank");
+			resetPOSForNewBill();
+		  },
+		  error: function (xhr) {
+			alert(xhr?.responseJSON?.message || xhr?.responseText || "Server error while saving.");
+		  },
+		  complete: function () {
+			isSaving = false;
+			$btn.prop("disabled", false).html(oldHtml);
+		  }
+		});
+
+	  } catch (ex) {
+		// reset UI state on any exception
+		isSaving = false;
+		$("#btnSaveAll").prop("disabled", false);
+		alert(ex);
+	  }
+	}
+		// =========================================================
+	// RESET POS FOR NEW BILL
+	// - Clears grid
+	// - Resets totals, discount, customer
+	// - Re-initializes first row
+	// - Focuses product search (POS-style)
+	// =========================================================
+	function resetPOSForNewBill() {
+		$("#hdnHeaderID").val(0);
+		// 1️⃣ Clear item grid
+		$("#tbodyItems").empty();
+
+		// 2️⃣ Reset counters & totals
+		$("#rowCounter").text("0");
+		$("#lblGrandTotal").text("0.00");
+		$("#lblRound").text("0.00");
+
+		// ✅ Clear Purchase Reference Fields
+		$("#txtRefNo").val("");
+		$("#txtRefDate").val("");
+
+		// 3️⃣ Reset discount
+		$("#txtTotalDiscount").val("0");
+		currentDiscMode = "AMT";
+		$("#btnToggleDiscMode").text("₹");
+		$("#discModeText").text("(₹)");
+
+		// 4️⃣ Reset customer / supplier
+		$("#ddlCustomer").val(null).trigger("change");
+
+		// 5️⃣ Reset internal flags
+		isSaving = false;
+
+		// 6️⃣ Add fresh empty row
+		AddNewRow(false);
+
+		// 7️⃣ Update row counter
+		$("#rowCounter").text($(".item-row").length);
+
+		// 8️⃣ POS focus
+		setTimeout(() => {
+			const $firstSelect = $(".product-select").first();
+			if ($firstSelect.length) {
+				$firstSelect.select2("open");
+			}
+		}, 150);
+	}
+</script>
+
+
+
