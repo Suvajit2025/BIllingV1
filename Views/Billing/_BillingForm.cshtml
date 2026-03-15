@@ -722,7 +722,7 @@
 
 			if (!item.id) return item.text;
 
-			let stock = item.currentStock || 0;
+			let stock = item.currentSecondaryStock || 0;
 			let reorder = item.reorder || 0;
 
 			let color = stock <= 0 ? "text-danger"
@@ -1261,16 +1261,19 @@
 		const discountValue = n($("#txtTotalDiscount").val(), 0);
 		const customerId = $("#ddlCustomer").val();
 		const refNo = $("#txtRefNo").length ? $("#txtRefNo").val().trim() : null;
-	     const refDateRaw = $("#txtRefDate").length ? $("#txtRefDate").val() : null;
-
+		//const refDate = $("#txtRefDate").length ? $("#txtRefDate").val() : null;
+		 //const refDateRaw =  $("#txtRefDate").length ? $("#txtRefDate").val() : null;
 	    // Convert to ISO (important for ASP.NET model binding)
-	    const refDate = refDateRaw
-		? new Date(refDateRaw).toISOString()
-		: null;
+	 //    const refDate = refDateRaw
+		// ? new Date(refDateRaw).toISOString()
+		// : null;
+	    const refDateVal = $("#txtRefDate").val();
+	    const refDate = refDateVal ? refDateVal : null;
 		const headerId = parseInt($("#hdnHeaderID").val() || 0);
-		const existingDocDate = '@Model.DocDate'
-		? new Date('@Model.DocDate').toISOString()
-		: null;
+		// const existingDocDate = '@Model.DocDate'
+		// ? new Date('@Model.DocDate').toISOString()
+		// : null;
+		const existingDocDate = '@Model.DocDate' || null;
 		const header = {
 		  HeaderID: headerId,
 		  FYID: 0,
@@ -1303,6 +1306,7 @@
 
 		// 3) Final JSON safety (prevents req=null)
 		const json = JSON.stringify(payload);
+		console.log(json);
 		if (json.includes("NaN") || json.includes("undefined")) {
 		  console.error("Payload contains NaN/undefined -> invalid JSON for model binding", json);
 		  alert("Invalid values found in rows (NaN/undefined). Check last added items.");

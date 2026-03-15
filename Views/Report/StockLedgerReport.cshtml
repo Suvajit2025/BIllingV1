@@ -1,0 +1,258 @@
+﻿@using System.Data
+@{
+	ViewData["Title"] = "Stock & Sales Report";
+	DataTable dt = ViewBag.Report as DataTable;
+}
+
+<style>
+	.report-card {
+		background: #fff;
+		border-radius: 10px;
+		border: 1px solid #e5e7eb;
+		padding: 20px;
+	}
+
+	.table-report th {
+		font-size: 12px;
+		text-transform: uppercase;
+		background: #f1f5f9;
+	}
+
+	.table-report td {
+		font-size: 13px;
+	}
+
+	.manufacturer-row {
+		background: #eef2ff;
+		font-weight: 600;
+	}
+</style>
+
+<div class="container-fluid py-4">
+
+	<div class="report-card">
+
+		<div class="row mb-3">
+
+			<div class="col-md-3">
+				<label>From Date</label>
+				<input type="date" id="fromDate" class="form-control form-control-sm">
+			</div>
+
+			<div class="col-md-3">
+				<label>To Date</label>
+				<input type="date" id="toDate" class="form-control form-control-sm">
+			</div>
+
+			<div class="col-md-3">
+				<label>Manufacturer</label>
+				<select id="manufacturer" class="form-control form-select-sm">
+					<option value="">All</option>
+				</select>
+			</div>
+
+			<div class="col-md-3 d-flex align-items-end">
+				<button class="btn btn-primary me-2" onclick="loadReport()">Search</button>
+
+				<button class="btn btn-success me-2" onclick="exportExcel()">Excel</button>
+
+				<button class="btn btn-danger" onclick="exportPDF()">PDF</button>
+			</div>
+
+		</div>
+
+		<table id="stockTable" class="table table-bordered table-report">
+			<thead>
+				<tr>
+					<th>Manufacturer</th>
+					<th>Product</th>
+					<th class="text-end">Stock Qty</th>
+					<th class="text-end">Case</th>
+					<th class="text-end">Units</th>
+					<th class="text-end">Stock Value</th>
+					<th class="text-end">Sale Qty</th>
+					<th class="text-end">Sale Value</th>
+				</tr>
+			</thead>
+
+			<tbody id="reportBody"></tbody>
+		</table>
+
+	</div>
+
+</div>
+@section Scripts {
+	<script>
+		$(document).ready(function () {
+
+			loadReport();
+
+		});
+		$(document).ready(function () {
+			
+
+			$("#manufacturer").select2({
+				placeholder: "Search...",
+				allowClear: true,
+				ajax: {
+					url: '/Billing/SearchCustomer',
+					dataType: 'json',
+					delay: 250,
+					data: function (params) {
+						return {
+							term: params.term,
+								userType:'Manufacturer'
+						};
+					},
+					processResults: function (data) {
+						return { results: data };
+					}
+				}
+			});
+
+			 
+		 
+		});
+		$(document).ready(function () {
+
+			var table = $('#stockTable').DataTable({
+				pageLength: 25,
+				order: [[0, 'asc']],
+				columnDefs: [
+					{ targets: 0, visible: false } // hide manufacturer column
+				],
+
+				drawCallback: function (settings) {
+
+					var api = this.api();
+					var rows = api.rows({ page: 'current' }).nodes();
+					var last = null;
+
+					api.column(0, { page: 'current' }).data().each(function (group, i) {
+
+						if (last !== group) {
+
+							$(rows).eq(i).before(
+								'<tr class="manufacturer-row">'+
+								'<td colspan="8" style="background:#eef2ff;font-weight:600;">'+group+'</td>'+
+								'</tr>'
+							);
+
+							last = group;
+						}
+
+					});
+				}
+			});
+
+		});
+			 function loadReport() {
+			let fromDate = $("#fromDate").val();
+			let toDate = $("#toDate").val();
+			let manufacturer = $("#manufacturer").val();
+
+			$.ajax({
+				url: "/Report/GetStockLedgerReport",
+				type: "GET",
+				data: {
+					fromDate: fromDate,
+					toDate: toDate,
+					manufacturerId: manufacturer
+				},
+				success: function (data) {
+					let rows = "";
+
+					data.forEach(function (r) {
+						rows += `
+							<tr>
+								<td>${r.manufacturerName}</td>
+								<td>${r.productName}</td>
+								<td class="text-end">${r.stockQty}</td>
+								<td class="text-end">${r.caseQty}</td>
+								<td class="text-end">${r.unitQty}</td>
+								<td class="text-end">₹${parseFloat(r.stockValue).toFixed(2)}</td>
+								<td class="text-end">${r.saleQty}</td>
+								<td class="text-end">₹${parseFloat(r.saleValue).toFixed(2)}</td>
+							</tr>
+						`;
+					});
+
+					// 1. Destroy existing table instance
+					if ($.fn.DataTable.isDataTable('#stockTable')) {
+						$('#stockTable').DataTable().destroy();
+					}
+
+					// 2. Inject new rows
+					$("#reportBody").html(rows);
+
+					// 3. Re-initialize with Grouping Logic
+					$('#stockTable').DataTable({
+						pageLength: 25,
+						order: [[0, 'asc']],
+						dom: 'Bfrtip', // 'B' tells DataTables where to put the buttons
+						buttons: [
+							{
+								extend: 'excelHtml5',
+								className: 'btn-excel-hidden', // we hide this to use your custom button
+								title: 'Stock and Sales Report',
+								exportOptions: { columns: ':visible' }
+							},
+							{
+								extend: 'pdfHtml5',
+								className: 'btn-pdf-hidden',
+								title: 'Stock and Sales Report',
+								orientation: 'landscape',
+								exportOptions: { columns: ':visible' }
+							}
+						],// Sort by Manufacturer
+						columnDefs: [
+							{ targets: 0, visible: false } // Hide the duplicate manufacturer column
+						],
+						drawCallback: function (settings) {
+							var api = this.api();
+							var rows = api.rows({ page: 'current' }).nodes();
+							var last = null;
+
+							api.column(0, { page: 'current' }).data().each(function (group, i) {
+								if (last !== group) {
+									$(rows).eq(i).before(
+										'<tr class="manufacturer-row">'+
+										'<td colspan="7" style="background:#eef2ff;font-weight:600;">'+group+'</td>'+
+										'</tr>'
+									);
+									last = group;
+								}
+							});
+						}
+					});
+				},
+				error: function(err) {
+					console.error("Error loading report:", err);
+					alert("Failed to load report data.");
+				}
+			});
+		}
+
+		function exportExcel() {
+
+			let fromDate = $("#fromDate").val();
+			let toDate = $("#toDate").val();
+			let manufacturer = $("#manufacturer").val();
+
+			let url = `/Report/ExportStockLedgerExcel?fromDate=${fromDate}&toDate=${toDate}&manufacturerId=${manufacturer}`;
+
+			window.location.href = url;
+		}
+		function exportPDF() {
+
+			let fromDate = $("#fromDate").val();
+			let toDate = $("#toDate").val();
+			let manufacturer = $("#manufacturer").val();
+
+			let url = `/Report/ExportStockLedgerPDF?fromDate=${fromDate}&toDate=${toDate}&manufacturerId=${manufacturer}`;
+
+			window.open(url, "_blank");
+		}
+	</script>
+
+}
