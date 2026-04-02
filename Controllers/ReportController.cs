@@ -23,7 +23,7 @@ namespace ERPv1._0.Controllers
             return View();
         }
         [HttpGet]
-        public async Task<IActionResult> GetStockLedgerReport(DateTime? fromDate, DateTime? toDate, int? manufacturerId)
+        public async Task<IActionResult> GetStockLedgerReport(DateTime? fromDate, DateTime? toDate, int? manufacturerId,string stockValueType)
         {
             //var param = new Dictionary<string, object>
             //{
@@ -41,7 +41,8 @@ namespace ERPv1._0.Controllers
             {
                 { "@FromDate", finalFromDate },
                 { "@ToDate", finalToDate },
-                { "@ManufacturerId", finalManId }
+                { "@ManufacturerId", finalManId },
+                { "@StockValueType",stockValueType }
             };
             DataTable dt = await _dataService.GetDataAsync("SP_GetStockAndSalesReport", param);
 

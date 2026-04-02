@@ -406,37 +406,51 @@
                         <div class="col-md-4">
                             <label class="label-tiny">Conversion Factor</label>
                             <input asp-for="ConversionFactor" id="txtConversion"
-                                   class="form-control upper-case"
-                                   type="number" step="0.0001" value="1" />
+                                   class="form-control upper-case decimal-input"
+                                   type="text"
+                                   inputmode="decimal"
+                                   placeholder="1.0000" />
                         </div>
 
-                        <!-- Rates -->
-                        <div class="col-md-4">
-                            <label class="label-tiny">Sale Rate (₹)</label>
-                            <input asp-for="SaleRate" id="txtSaleRate"
-                                   class="form-control fw-bold"
-                                   type="number" step="0.01" value="0"
-                                   style="color: var(--indigo-accent);" />
-                        </div>
-
+                        <!-- Purchase Rate -->
                         <div class="col-md-4">
                             <label class="label-tiny">Purchase Rate (₹)</label>
                             <input asp-for="PurchaseRate" id="txtPurchaseRate"
-                                   class="form-control upper-case"
-                                   type="number" step="0.01" value="0" />
+                                   class="form-control upper-case decimal-input"
+                                   type="text"
+                                   inputmode="decimal"
+                                   placeholder="Enter amount" />
                         </div>
+
+                        <!-- Sale Rate -->
+                        <div class="col-md-4">
+                            <label class="label-tiny">Sale Rate (₹)</label>
+                            <input asp-for="SaleRate" id="txtSaleRate"
+                                   class="form-control fw-bold decimal-input"
+                                   type="text"
+                                   inputmode="decimal"
+                                   placeholder="0.00"
+                                   style="color: var(--indigo-accent);" />
+                        </div>
+
+                        <!-- MRP -->
                         <div class="col-md-4">
                             <label class="label-tiny">MRP (₹)</label>
                             <input asp-for="MRP" id="txtMRP"
-                                   class="form-control upper-case"
-                                   type="number" step="0.01" value="0" />
+                                   class="form-control upper-case decimal-input"
+                                   type="text"
+                                   inputmode="decimal"
+                                   placeholder="0.00" />
                         </div>
+
                         <!-- Reorder -->
                         <div class="col-md-4">
                             <label class="label-tiny">Reorder Level</label>
                             <input asp-for="reorderstock" id="txtreorder"
-                                   class="form-control upper-case"
-                                   type="number" step="0.01" value="10" />
+                                   class="form-control upper-case decimal-input"
+                                   type="text"
+                                   inputmode="decimal"
+                                   placeholder="10" />
                         </div>
 
                     </div>
@@ -468,6 +482,17 @@
             if (e.target.classList.contains("upper-case")) {
                 e.target.value = e.target.value.toUpperCase();
             }
+        });
+
+        document.querySelectorAll(".decimal-input").forEach(input => {
+            input.addEventListener("input", function () {
+                let value = this.value;
+
+                // Allow only numbers + one dot
+                if (!/^\d*\.?\d*$/.test(value)) {
+                    this.value = value.slice(0, -1);
+                }
+            });
         });
         $(document).ready(function () {
             

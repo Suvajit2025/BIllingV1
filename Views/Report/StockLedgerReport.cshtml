@@ -34,24 +34,31 @@
 
 		<div class="row mb-3">
 
-			<div class="col-md-3">
+			<div class="col-md-2">
 				<label>From Date</label>
 				<input type="date" id="fromDate" class="form-control form-control-sm">
 			</div>
 
-			<div class="col-md-3">
+			<div class="col-md-2">
 				<label>To Date</label>
 				<input type="date" id="toDate" class="form-control form-control-sm">
 			</div>
 
-			<div class="col-md-3">
+			<div class="col-md-2">
 				<label>Manufacturer</label>
 				<select id="manufacturer" class="form-control form-select-sm">
 					<option value="">All</option>
 				</select>
 			</div>
-
-			<div class="col-md-3 d-flex align-items-end">
+			<div class="col-md-2">
+				<label>Stock Value Type</label>
+				<select id="stockValueType" class="form-control form-select-sm">
+					<option value="PURCHASE">Purchase Value</option>
+					<option value="SALE">Sale Value</option>
+					<option value="MRP">MRP Value</option>
+				</select>
+			</div>
+			<div class="col-md-2 d-flex align-items-end">
 				<button class="btn btn-primary me-2" onclick="loadReport()">Search</button>
 
 				<button class="btn btn-success me-2" onclick="exportExcel()">Excel</button>
@@ -150,14 +157,15 @@
 			let fromDate = $("#fromDate").val();
 			let toDate = $("#toDate").val();
 			let manufacturer = $("#manufacturer").val();
-
+			let stockvaluetype= $("#stockValueType").val();
 			$.ajax({
 				url: "/Report/GetStockLedgerReport",
 				type: "GET",
 				data: {
 					fromDate: fromDate,
 					toDate: toDate,
-					manufacturerId: manufacturer
+					manufacturerId: manufacturer,
+					stockValueType :stockvaluetype
 				},
 				success: function (data) {
 					let rows = "";
@@ -239,7 +247,7 @@
 			let toDate = $("#toDate").val();
 			let manufacturer = $("#manufacturer").val();
 
-			let url = `/Report/ExportStockLedgerExcel?fromDate=${fromDate}&toDate=${toDate}&manufacturerId=${manufacturer}`;
+			let url = `/Report/ExportStockLedgerExcel?fromDate=${fromDate}&toDate=${toDate}&manufacturerId=${manufacturer}&stockValueType=${stockValueType}`;
 
 			window.location.href = url;
 		}
@@ -249,7 +257,7 @@
 			let toDate = $("#toDate").val();
 			let manufacturer = $("#manufacturer").val();
 
-			let url = `/Report/ExportStockLedgerPDF?fromDate=${fromDate}&toDate=${toDate}&manufacturerId=${manufacturer}`;
+			let url = `/Report/ExportStockLedgerPDF?fromDate=${fromDate}&toDate=${toDate}&manufacturerId=${manufacturer}&stockValueType=${stockValueType}`;
 
 			window.open(url, "_blank");
 		}
