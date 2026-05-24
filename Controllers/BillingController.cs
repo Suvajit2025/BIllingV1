@@ -375,11 +375,46 @@ namespace ERPv1.Controllers
                 ========================================================= */
                 if (req.Header.DocType == "Sales")
                 {
-                    foreach (var item in req.Details)
+                    var originalSalesQtyByProduct = new Dictionary<int, decimal>();
+
+                    if (req.Header.HeaderID > 0)
+                    {
+                        var editParams = new Dictionary<string, object>
+                        {
+                            { "@HeaderID", req.Header.HeaderID }
+                        };
+
+                        DataSet existingInvoice = await _dataService.GetAllDatasetAsync("SP_GetInvoiceForEdit", editParams);
+
+                        if (existingInvoice != null && existingInvoice.Tables.Count > 1)
+                        {
+                            foreach (DataRow row in existingInvoice.Tables[1].Rows)
+                            {
+                                int productId = Convert.ToInt32(row["ProductID"]);
+                                decimal secondaryQty = row["SecondaryQty"] == DBNull.Value ? 0m : Convert.ToDecimal(row["SecondaryQty"]);
+                                decimal freeQty = row["FreeQty"] == DBNull.Value ? 0m : Convert.ToDecimal(row["FreeQty"]);
+
+                                originalSalesQtyByProduct[productId] =
+                                    originalSalesQtyByProduct.GetValueOrDefault(productId) + secondaryQty + freeQty;
+                            }
+                        }
+                    }
+
+                    var requestedSalesQtyByProduct = req.Details
+                        .GroupBy(x => x.ProductID)
+                        .Select(g => new
+                        {
+                            ProductID = g.Key,
+                            ProductName = g.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.ProductName))?.ProductName,
+                            SalesQty = g.Sum(x => x.SecondaryQty + x.FreeQty)
+                        });
+
+                    foreach (var item in requestedSalesQtyByProduct)
                     {
                         var stockParams = new Dictionary<string, object>
                         {
                             { "@ProductID", item.ProductID },
+                            { "@FYID", fyId },
                         };
 
                         DataTable stockDt = await _dataService.GetDataAsync("SP_GetCurrentStockForProduct", stockParams);
@@ -387,14 +422,22 @@ namespace ERPv1.Controllers
                         if (stockDt.Rows.Count == 0)
                             return BadRequest(new { success = false, message = "Stock record missing." });
 
-                        decimal currentStock = Convert.ToDecimal(stockDt.Rows[0]["CurrentStock"]);
+                        decimal currentStock = stockDt.Columns.Contains("CurrentSecondaryStock")
+                            ? Convert.ToDecimal(stockDt.Rows[0]["CurrentSecondaryStock"])
+                            : Convert.ToDecimal(stockDt.Rows[0]["CurrentStock"]);
 
-                        if (item.TotalQty > currentStock)
+                        decimal availableStock = currentStock + originalSalesQtyByProduct.GetValueOrDefault(item.ProductID);
+
+                        if (item.SalesQty > availableStock)
                         {
+                            string productName = string.IsNullOrWhiteSpace(item.ProductName)
+                                ? $"Product ID {item.ProductID}"
+                                : item.ProductName;
+
                             return BadRequest(new
                             {
                                 success = false,
-                                message = $"Insufficient stock for Product ID {item.ProductID}"
+                                message = $"Insufficient stock for {productName}. Available: {availableStock}, required: {item.SalesQty}."
                             });
                         }
                     }
@@ -429,6 +472,7 @@ namespace ERPv1.Controllers
                         x.SecondaryUnit,
                         x.FreeQty,
                         x.TotalQty,
+                        x.MRP,
                         x.ActualRate,
                         x.PurchaseRate,
                         x.SaleRate,
@@ -531,7 +575,10 @@ namespace ERPv1.Controllers
                 InvoiceID = id,
                 BillNo = headerRow["DocNo"].ToString(),
                 DocDate = Convert.ToDateTime(headerRow["DocDate"]),
+                RefDate = headerRow["RefDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(headerRow["RefDate"]),
                 CustomerName = headerRow["CustomerName"].ToString(),
+                TotalDiscount = ds.Tables[0].Columns.Contains("TotalDiscount") && headerRow["TotalDiscount"] != DBNull.Value ? Convert.ToDecimal(headerRow["TotalDiscount"]) : 0,
+                RoundingOff = ds.Tables[0].Columns.Contains("RoundingOff") && headerRow["RoundingOff"] != DBNull.Value ? Convert.ToDecimal(headerRow["RoundingOff"]) : 0,
                 GrandTotal = Convert.ToDecimal(headerRow["GrandTotal"]),
                 Items = new List<InvoicePrintItemVM>()
             };
@@ -545,6 +592,8 @@ namespace ERPv1.Controllers
 
                     PrimaryQty = row["PrimaryQty"] == DBNull.Value ? 0 : Convert.ToDecimal(row["PrimaryQty"]),
                     SecondaryQty = row["SecondaryQty"] == DBNull.Value ? 0 : Convert.ToDecimal(row["SecondaryQty"]),
+                    PrimaryQtyWithUnit = ds.Tables[1].Columns.Contains("PrimaryQtyWithUnit") ? row["PrimaryQtyWithUnit"]?.ToString() ?? "" : "",
+                    SecondaryQtyWithUnit = ds.Tables[1].Columns.Contains("SecondaryQtyWithUnit") ? row["SecondaryQtyWithUnit"]?.ToString() ?? "" : "",
                     FreeQty = row["FreeQty"] == DBNull.Value ? 0 : Convert.ToDecimal(row["FreeQty"]),
 
                     MRP = row["MRP"] == DBNull.Value ? 0 : Convert.ToDecimal(row["MRP"]),
@@ -578,7 +627,10 @@ namespace ERPv1.Controllers
                 InvoiceID = id,
                 BillNo = headerRow["DocNo"].ToString(),
                 DocDate = Convert.ToDateTime(headerRow["DocDate"]),
+                RefDate = headerRow["RefDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(headerRow["RefDate"]),
                 CustomerName = headerRow["CustomerName"].ToString(),
+                TotalDiscount = ds.Tables[0].Columns.Contains("TotalDiscount") && headerRow["TotalDiscount"] != DBNull.Value ? Convert.ToDecimal(headerRow["TotalDiscount"]) : 0,
+                RoundingOff = ds.Tables[0].Columns.Contains("RoundingOff") && headerRow["RoundingOff"] != DBNull.Value ? Convert.ToDecimal(headerRow["RoundingOff"]) : 0,
                 GrandTotal = Convert.ToDecimal(headerRow["GrandTotal"]),
                 Items = new List<InvoicePrintItemVM>()
             };
@@ -592,6 +644,8 @@ namespace ERPv1.Controllers
 
                     PrimaryQty = row["PrimaryQty"] == DBNull.Value ? 0 : Convert.ToDecimal(row["PrimaryQty"]),
                     SecondaryQty = row["SecondaryQty"] == DBNull.Value ? 0 : Convert.ToDecimal(row["SecondaryQty"]),
+                    PrimaryQtyWithUnit = ds.Tables[1].Columns.Contains("PrimaryQtyWithUnit") ? row["PrimaryQtyWithUnit"]?.ToString() ?? "" : "",
+                    SecondaryQtyWithUnit = ds.Tables[1].Columns.Contains("SecondaryQtyWithUnit") ? row["SecondaryQtyWithUnit"]?.ToString() ?? "" : "",
                     FreeQty = row["FreeQty"] == DBNull.Value ? 0 : Convert.ToDecimal(row["FreeQty"]),
 
                     MRP = row["MRP"] == DBNull.Value ? 0 : Convert.ToDecimal(row["MRP"]),

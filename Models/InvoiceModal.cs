@@ -37,6 +37,7 @@
     public class InvoiceDetailDTO
     {
         public int ProductID { get; set; }
+        public string ProductName { get; set; } = "";
 
         // Unit toggle from UI
         public char ActiveUnit { get; set; } = 'P';   // 'P' or 'S'
@@ -85,7 +86,10 @@
         public int InvoiceID { get; set; }
         public string BillNo { get; set; }
         public DateTime DocDate { get; set; }
+        public DateTime? RefDate { get; set; }
         public string CustomerName { get; set; }
+        public decimal TotalDiscount { get; set; }
+        public decimal RoundingOff { get; set; }
         public decimal GrandTotal { get; set; }
 
         public List<InvoicePrintItemVM> Items { get; set; }
@@ -97,6 +101,8 @@
         public string ProductName { get; set; }
         public decimal PrimaryQty { get; set; }
         public decimal SecondaryQty { get; set; }
+        public string PrimaryQtyWithUnit { get; set; } = "";
+        public string SecondaryQtyWithUnit { get; set; } = "";
         public decimal FreeQty { get; set; }
         public decimal MRP { get; set; }
         public decimal Rate { get; set; }

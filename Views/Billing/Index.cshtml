@@ -181,6 +181,8 @@
 
 @section Scripts {
     <script>
+        let billingRegisterTable;
+
         $(document).on("click", ".print-btn", function () {
 
             let id = $(this).closest("tr").data("id");
@@ -209,6 +211,26 @@
                 });
         }
         $(document).ready(function () {
+            billingRegisterTable = new DataTable('#mainDataTable', {
+                pageLength: 10,
+                lengthMenu: [5, 10, 25, 50, 100],
+                ordering: true,
+                searching: true,
+                responsive: true,
+                autoWidth: false,
+                columnDefs: [
+                    { orderable: false, targets: 6 },
+                    { searchable: false, targets: 6 }
+                ],
+                language: {
+                    search: "",
+                    searchPlaceholder: "Search register...",
+                    lengthMenu: "Show _MENU_ rows",
+                    info: "Showing _START_ to _END_ of _TOTAL_ bills",
+                    infoEmpty: "No bills available",
+                    zeroRecords: "No matching bills found"
+                }
+            });
 
             $("#filterParty").select2({
                 placeholder: "Search...",
@@ -322,7 +344,11 @@
                     toastr.success(res.message || "Invoice deleted successfully.");
 
                     $row.fadeOut(300, function () {
-                        $(this).remove();
+                        if (billingRegisterTable) {
+                            billingRegisterTable.row($row).remove().draw(false);
+                        } else {
+                            $(this).remove();
+                        }
                     });
 
                 } else {

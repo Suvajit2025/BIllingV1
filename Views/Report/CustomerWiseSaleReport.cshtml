@@ -1,0 +1,275 @@
+@{
+    ViewData["Title"] = "Customer Wise Sale Report";
+}
+
+<style>
+    .report-shell {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 18px;
+    }
+
+    .summary-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 14px;
+    }
+
+    .summary-label {
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    .summary-value {
+        color: #0f172a;
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1.2;
+    }
+
+    .table-report th {
+        background: #f1f5f9;
+        color: #334155;
+        font-size: 12px;
+        text-transform: uppercase;
+    }
+
+    .table-report td {
+        font-size: 13px;
+        vertical-align: middle;
+    }
+</style>
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <div class="label-tiny">Reports</div>
+            <h4 class="fw-bold mb-0">Customer Wise Sale Report</h4>
+        </div>
+    </div>
+
+    <div class="report-shell mb-3">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-2">
+                <label class="label-tiny">From Date</label>
+                <input type="date" id="fromDate" value="@ViewBag.FromDate" class="form-control form-control-sm" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="label-tiny">To Date</label>
+                <input type="date" id="toDate" value="@ViewBag.ToDate" class="form-control form-control-sm" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="label-tiny">Customer</label>
+                <select id="customerId" class="form-select form-select-sm"></select>
+            </div>
+
+            <div class="col-md-2">
+                <button type="button" class="btn btn-primary w-100" onclick="loadCustomerWiseSaleReport()">
+                    <i class="bi bi-search"></i> Search
+                </button>
+            </div>
+
+            <div class="col-md-2">
+                <button type="button" class="btn btn-success w-100" onclick="exportTableCsv()">
+                    <i class="bi bi-file-earmark-spreadsheet"></i> CSV
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <div class="summary-card">
+                <div class="summary-label">Customers</div>
+                <div class="summary-value" id="totalCustomers">0</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="summary-card">
+                <div class="summary-label">Bills</div>
+                <div class="summary-value" id="totalBills">0</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="summary-card">
+                <div class="summary-label">Discount</div>
+                <div class="summary-value" id="totalDiscount">Rs 0.00</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="summary-card">
+                <div class="summary-label">Net Sale</div>
+                <div class="summary-value" id="totalNetSale">Rs 0.00</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="report-shell">
+        <div class="table-responsive">
+            <table id="customerSaleTable" class="table table-bordered table-hover table-report w-100">
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th class="text-center">Bills</th>
+                        <th class="text-end">Gross Amount</th>
+                        <th class="text-end">Discount</th>
+                        <th class="text-end">Net Sale</th>
+                        <th class="text-center">First Sale</th>
+                        <th class="text-center">Last Sale</th>
+                    </tr>
+                </thead>
+                <tbody id="reportBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentReportRows = [];
+
+        $(document).ready(function () {
+            $("#customerId").select2({
+                placeholder: "All Customers",
+                allowClear: true,
+                ajax: {
+                    url: "/Billing/SearchCustomer",
+                    dataType: "json",
+                    delay: 250,
+                    data: function (params) {
+                        return {
+                            term: params.term,
+                            userType: "Customer"
+                        };
+                    },
+                    processResults: function (data) {
+                        return { results: data };
+                    }
+                }
+            });
+
+            loadCustomerWiseSaleReport();
+        });
+
+        function money(value) {
+            return "Rs " + (parseFloat(value || 0)).toFixed(2);
+        }
+
+        function displayDate(value) {
+            if (!value) {
+                return "";
+            }
+
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) {
+                return value;
+            }
+
+            return date.toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric"
+            });
+        }
+
+        function loadCustomerWiseSaleReport() {
+            const fromDate = $("#fromDate").val();
+            const toDate = $("#toDate").val();
+            const customerId = $("#customerId").val();
+
+            $.ajax({
+                url: "/Report/GetCustomerWiseSaleReport",
+                type: "GET",
+                data: {
+                    fromDate: fromDate,
+                    toDate: toDate,
+                    customerId: customerId
+                },
+                success: function (data) {
+                    currentReportRows = data || [];
+                    renderReport(currentReportRows);
+                },
+                error: function () {
+                    toastr.error("Failed to load customer wise sale report.");
+                }
+            });
+        }
+
+        function renderReport(rows) {
+            if ($.fn.DataTable.isDataTable("#customerSaleTable")) {
+                $("#customerSaleTable").DataTable().destroy();
+            }
+
+            let html = "";
+            let totalBills = 0;
+            let totalDiscount = 0;
+            let totalNetSale = 0;
+
+            rows.forEach(function (r) {
+                totalBills += parseInt(r.billCount || 0);
+                totalDiscount += parseFloat(r.discountAmount || 0);
+                totalNetSale += parseFloat(r.netAmount || 0);
+
+                html += `
+                    <tr>
+                        <td class="fw-bold">${r.customerName || ""}</td>
+                        <td class="text-center">${r.billCount || 0}</td>
+                        <td class="text-end">${money(r.grossAmount)}</td>
+                        <td class="text-end">${money(r.discountAmount)}</td>
+                        <td class="text-end fw-bold text-success">${money(r.netAmount)}</td>
+                        <td class="text-center">${displayDate(r.firstSaleDate)}</td>
+                        <td class="text-center">${displayDate(r.lastSaleDate)}</td>
+                    </tr>`;
+            });
+
+            $("#reportBody").html(html);
+            $("#totalCustomers").text(rows.length);
+            $("#totalBills").text(totalBills);
+            $("#totalDiscount").text(money(totalDiscount));
+            $("#totalNetSale").text(money(totalNetSale));
+
+            $("#customerSaleTable").DataTable({
+                pageLength: 25,
+                order: [[4, "desc"]]
+            });
+        }
+
+        function exportTableCsv() {
+            const lines = [
+                ["Customer", "Bills", "Gross Amount", "Discount", "Net Sale", "First Sale", "Last Sale"]
+            ];
+
+            currentReportRows.forEach(function (r) {
+                lines.push([
+                    r.customerName || "",
+                    r.billCount || 0,
+                    parseFloat(r.grossAmount || 0).toFixed(2),
+                    parseFloat(r.discountAmount || 0).toFixed(2),
+                    parseFloat(r.netAmount || 0).toFixed(2),
+                    r.firstSaleDate || "",
+                    r.lastSaleDate || ""
+                ]);
+            });
+
+            const csv = lines.map(function (row) {
+                return row.map(function (cell) {
+                    return '"' + String(cell).replace(/"/g, '""') + '"';
+                }).join(",");
+            }).join("\r\n");
+
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "CustomerWiseSaleReport.csv";
+            link.click();
+            URL.revokeObjectURL(link.href);
+        }
+    </script>
+}

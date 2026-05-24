@@ -22,6 +22,68 @@ namespace ERPv1._0.Controllers
         {
             return View();
         }
+
+        public IActionResult CustomerWiseSaleReport()
+        {
+            var today = DateTime.Today;
+            var fromDate = new DateTime(today.Year, today.Month, 1);
+            var toDate = fromDate.AddMonths(1).AddDays(-1);
+
+            ViewBag.FromDate = fromDate.ToString("yyyy-MM-dd");
+            ViewBag.ToDate = toDate.ToString("yyyy-MM-dd");
+
+            return View();
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetCustomerWiseSaleReport(DateTime? fromDate, DateTime? toDate, int? customerId)
+        {
+            int fyId = HttpContext.Session.GetInt32("FYID") ?? 0;
+            if (fyId == 0)
+                return Unauthorized(new { message = "Financial year session expired." });
+
+            if (!fromDate.HasValue && !toDate.HasValue)
+            {
+                var today = DateTime.Today;
+                fromDate = new DateTime(today.Year, today.Month, 1);
+                toDate = fromDate.Value.AddMonths(1).AddDays(-1);
+            }
+
+            var param = new Dictionary<string, object>
+            {
+                { "@DocType", "Sales" },
+                { "@FYID", fyId },
+                { "@FromDate", fromDate.HasValue ? fromDate.Value.ToString("yyyy-MM-dd 00:00:00") : DBNull.Value },
+                { "@ToDate", toDate.HasValue ? toDate.Value.ToString("yyyy-MM-dd 23:59:59") : DBNull.Value },
+                { "@PartyId", (customerId == 0 || customerId == null) ? DBNull.Value : customerId }
+            };
+
+            DataSet ds = await _dataService.GetAllDatasetAsync("SP_GetBillRegister_Filtered", param);
+            DataTable register = ds != null && ds.Tables.Count > 1 ? ds.Tables[1] : new DataTable();
+
+            var data = register.AsEnumerable()
+                .GroupBy(r => new
+                {
+                    CustomerName = GetString(r, "PartyName", "CustomerName", "Customer"),
+                    CustomerId = GetInt(r, "PartyID", "CustomerID", "PartyId")
+                })
+                .Select(g => new
+                {
+                    g.Key.CustomerId,
+                    g.Key.CustomerName,
+                    BillCount = g.Count(),
+                    GrossAmount = g.Sum(r => GetDecimal(r, "GrossAmount", "TotalTaxableValue", "GrandTotal")),
+                    DiscountAmount = g.Sum(r => GetDecimal(r, "TotalDiscount", "Discount")),
+                    NetAmount = g.Sum(r => GetDecimal(r, "NetAmount", "GrandTotal")),
+                    FirstSaleDate = g.Min(r => GetDate(r, "DocDate"))?.ToString("yyyy-MM-dd"),
+                    LastSaleDate = g.Max(r => GetDate(r, "DocDate"))?.ToString("yyyy-MM-dd")
+                })
+                .OrderBy(r => r.CustomerName)
+                .ToList();
+
+            return Json(data);
+        }
+
         [HttpGet]
         public async Task<IActionResult> GetStockLedgerReport(DateTime? fromDate, DateTime? toDate, int? manufacturerId,string stockValueType)
         {
@@ -60,6 +122,55 @@ namespace ERPv1._0.Controllers
             });
 
             return Json(data);
+        }
+
+        private static bool HasColumn(DataRow row, string columnName)
+        {
+            return row.Table.Columns.Contains(columnName);
+        }
+
+        private static string GetString(DataRow row, params string[] columnNames)
+        {
+            foreach (string columnName in columnNames)
+            {
+                if (HasColumn(row, columnName) && row[columnName] != DBNull.Value)
+                    return row[columnName]?.ToString() ?? "";
+            }
+
+            return "";
+        }
+
+        private static int GetInt(DataRow row, params string[] columnNames)
+        {
+            foreach (string columnName in columnNames)
+            {
+                if (HasColumn(row, columnName) && row[columnName] != DBNull.Value)
+                    return Convert.ToInt32(row[columnName]);
+            }
+
+            return 0;
+        }
+
+        private static decimal GetDecimal(DataRow row, params string[] columnNames)
+        {
+            foreach (string columnName in columnNames)
+            {
+                if (HasColumn(row, columnName) && row[columnName] != DBNull.Value)
+                    return Convert.ToDecimal(row[columnName]);
+            }
+
+            return 0;
+        }
+
+        private static DateTime? GetDate(DataRow row, params string[] columnNames)
+        {
+            foreach (string columnName in columnNames)
+            {
+                if (HasColumn(row, columnName) && row[columnName] != DBNull.Value)
+                    return Convert.ToDateTime(row[columnName]);
+            }
+
+            return null;
         }
 
         public async Task<IActionResult> ExportStockLedgerExcel(DateTime? fromDate, DateTime? toDate, int? manufacturerId)

@@ -199,28 +199,37 @@
 					@docType
 				</span>
 			</div>
-			<!-- CENTER : Purchase Reference (Only for Purchase) -->
-			@if (docType == "Purchase")
-			{
-				<div class="d-flex align-items-center gap-3 mt-2 mt-md-0">
+			<!-- CENTER : Reference + Party -->
+			<div class="d-flex align-items-end gap-3 mt-2 mt-md-0 flex-wrap">
 
+				@if (docType == "Purchase")
+				{
 					<div>
 						<label class="label-tiny text-white-50">REF NO</label>
 						<input type="text"
 							   id="txtRefNo"
 							   class="form-control form-control-sm ref-input"
-							   placeholder="Supplier Bill No">
+							   autocomplete="off">
 					</div>
+				}
 
-					<div>
-						<label class="label-tiny text-white-50">REF DATE</label>
-						<input type="date"
-							   id="txtRefDate"
-							   class="form-control form-control-sm ref-input">
-					</div>
-
+				<div>
+					<label class="label-tiny text-white-50">REF DATE</label>
+					<input type="date"
+						   id="txtRefDate"
+						   class="form-control form-control-sm ref-input">
 				</div>
-			}
+
+				<div style="min-width:260px;">
+					<label class="label-tiny text-white-50">
+						@(docType == "Purchase" ? "SUPPLIER" : "CUSTOMER")
+						<span class="hotkey-tag">F10</span>
+					</label>
+					<select id="ddlCustomer"
+							class="form-select form-select-sm border-primary shadow-none"></select>
+				</div>
+
+			</div>
 
 			<!-- RIGHT : Bill No -->
 			<div class="text-end mt-2 mt-md-0">
@@ -254,7 +263,7 @@
 	<div class="pos-footer">
 		<div class="row align-items-center gy-3">
 			<!-- DISCOUNT -->
-			<div class="col-lg-2 border-end px-lg-2">
+			<div class="col-lg-3 border-end px-lg-2">
 				<div class="label-tiny">
 					Overall Discount
 					<span id="discModeText">(₹)</span>
@@ -266,20 +275,8 @@
 					<button type="button"class="btn btn-outline-primary fw-bold" id="btnToggleDiscMode">₹</button>
 				</div>
 			</div>
-			<!-- CUSTOMER -->
-			<div class="col-lg-4 border-end pe-lg-2">
-				<div class="label-tiny text-primary">
-					Customer Selection
-					<span class="hotkey-tag">F10</span>
-				</div>
-
-				<div class="input-group input-group-sm mt-2">
-					<select id="ddlCustomer"
-							class="form-select border-primary shadow-none"></select>
-				</div>
-			</div>
 			<!-- TOTAL CARD -->
-			<div class="col-lg-3 px-lg-2">
+			<div class="col-lg-4 px-lg-2">
 				<div class="total-card text-end">
 
 					<div class="label-tiny">Net Payable Amount</div>
@@ -299,13 +296,20 @@
 			</div>
 
 			<!-- ACTION -->
-			<div class="col-lg-3">
-				<button type="button"
-						id="btnSaveAll"
-						class="btn btn-complete w-100 py-3">
-					<i class="bi bi-printer-fill me-2"></i>
-					COMPLETE & PRINT
-				</button>
+			<div class="col-lg-5">
+				<div class="d-flex gap-2">
+					<button type="button"
+							id="btnSaveAll"
+							class="btn btn-complete flex-grow-1 py-3 text-nowrap">
+						<i class="bi bi-printer-fill me-2"></i>
+						COMPLETE & PRINT
+					</button>
+					<a href="@Url.Action("Index", "Billing", new { type = docType })"
+					   class="btn btn-complete py-3 px-4 text-nowrap">
+						<i class="bi bi-arrow-left me-2"></i>
+						BACK
+					</a>
+				</div>
 			</div>
 
 		</div>
@@ -388,16 +392,9 @@
 			// 🔥 ADD MODE
 			$("#tbodyItems").empty();
 			AddNewRow(false);
-
-			if (docType === "Purchase") {
-				setTimeout(() => {
-					$("#txtRefNo").focus().select();
-				}, 300);
-			} else {
-				setTimeout(() => {
-					$('.product-select').first().select2('open');
-				}, 400);
-			}
+			setTimeout(() => {
+				(docType === "Purchase" ? $("#txtRefNo") : $("#txtRefDate")).focus();
+			}, 300);
 		}
 
 		bindEvents();
@@ -408,11 +405,11 @@
 		========================================= */
 		let header = @Html.Raw(Json.Serialize(Model));
 		console.log(header);
-		if (header.refNo)
-		$("#txtRefNo").val(header.refNo);
-
 		if (header.refDate)
 			$("#txtRefDate").val(header.refDate.split('T')[0]);
+
+		if (header.refNo)
+			$("#txtRefNo").val(header.refNo);
 
 		$("#txtTotalDiscount").val(header.totalDiscount || 0);
 
@@ -509,11 +506,6 @@
 	========================================================= */
 	function bindEvents() {
 		$(document).off('.posFlow');
-		/* ============================================
-	   PURCHASE HEADER NAVIGATION (ADD HERE)
-	============================================ */
-	if (docType === "Purchase") {
-
 		$(document).on('keydown.posFlow', '#txtRefNo', function (e) {
 			if (e.key === "Enter") {
 				e.preventDefault();
@@ -524,10 +516,9 @@
 		$(document).on('keydown.posFlow', '#txtRefDate', function (e) {
 			if (e.key === "Enter") {
 				e.preventDefault();
-				$('.product-select').first().select2('open');
+				$("#ddlCustomer").select2('open');
 			}
 		});
-	}
     // Main Navigation: Handles Enter key across the grid
 	$(document).on('keydown.posFlow', '.grid-input, .select2-selection', function (e) {
 
@@ -605,7 +596,7 @@
 		$(document).on('keydown.posFlow', '#txtTotalDiscount', function (e) {
 			if (e.key !== 'Enter') return;
 			e.preventDefault();
-			$('#ddlCustomer').select2('open');
+			$("#btnSaveAll").focus();
 		});
 
 		$(document).on('keydown.posFlow', '#btnSaveAll', function (e) {
@@ -621,6 +612,7 @@
 		});
 
 		$(document).on('click', '#btnSaveAll', function () {
+			if (!validateInvoiceBeforeSave()) return;
 			saveInvoice();
 		});
 		// Dynamic Calculation on Input
@@ -640,6 +632,9 @@
 			let active = $tr.attr('data-active');
 			let conv = parseFloat($tr.attr('data-conv')) || 1;
 			let qty = parseFloat($(this).val()) || 0;
+			let hasStockSnapshot = item.currentStock !== undefined || item.currentSecondaryStock !== undefined;
+
+			if (!hasStockSnapshot) return;
 
 			let available = active === "P"
 				? parseFloat(item.currentStock || 0)
@@ -685,7 +680,7 @@
 				<span class="unit-toggle-btn" onclick="toggleUnit(this)">Nos</span>
 				<div class="unit-conversion"></div>
 			</td>
-			<td><input type="number" class="grid-input mrp-input" value="0" step="0.01" readonly></td>
+			<td><input type="number" class="grid-input mrp-input" value="0" step="0.01" ${docType === "Purchase" ? "" : "readonly"}></td>
 			<td><input type="number" class="grid-input rate-input" value="0" step="0.01"></td>
 			<td><input type="number" class="grid-input qty-input" value="1"></td>
 			<td><input type="number" class="grid-input free-input" value="0"></td>
@@ -934,9 +929,25 @@
 			$("#ddlCustomer").select2('close');
 			setTimeout(() => openQuickCustomerModal(e.params.data.text), 80);
 			} else {
-				$("#btnSaveAll").focus();
+				focusFirstItemEntry();
 			}
 		});
+	}
+
+	function focusFirstItemEntry() {
+		let $pendingRow = $(".item-row[data-item-selected!='1']").first();
+		if ($pendingRow.length) {
+			$pendingRow.find(".product-select").select2('open');
+			return;
+		}
+
+		let $firstSelectedRow = $(".item-row[data-item-selected='1']").first();
+		if ($firstSelectedRow.length) {
+			$firstSelectedRow.find(".rate-input").focus().select();
+			return;
+		}
+
+		AddNewRow(true);
 	}
 
 	/* =========================================================
@@ -1093,6 +1104,72 @@
 
 	let isSaving = false;
 
+	function validateInvoiceBeforeSave() {
+		const partyId = $("#ddlCustomer").val();
+		const partyLabel = docType === "Purchase" ? "supplier" : "customer";
+
+		if (!partyId) {
+			alert(`Please select a ${partyLabel}.`);
+			$("#ddlCustomer").select2("open");
+			return false;
+		}
+
+		let hasSelectedRow = false;
+
+		for (const [index, row] of $(".item-row").toArray().entries()) {
+			const rowNo = index + 1;
+			const $tr = $(row);
+
+			if ($tr.attr("data-item-selected") !== "1") continue;
+			hasSelectedRow = true;
+
+			const qty = parseFloat($tr.find(".qty-input").val()) || 0;
+			const rate = parseFloat($tr.find(".rate-input").val()) || 0;
+			const mrp = parseFloat($tr.find(".mrp-input").val()) || 0;
+			const disc = parseFloat($tr.find(".disc-input").val()) || 0;
+
+			if (qty <= 0) {
+				$tr.find(".qty-input").focus().select();
+				alert(`Row ${rowNo}: Qty must be greater than 0.`);
+				return false;
+			}
+
+			if (rate <= 0) {
+				$tr.find(".rate-input").focus().select();
+				alert(`Row ${rowNo}: Rate must be greater than 0.`);
+				return false;
+			}
+
+			if (disc < 0 || disc > 100) {
+				$tr.find(".disc-input").focus().select();
+				alert(`Row ${rowNo}: Disc% must be between 0 and 100.`);
+				return false;
+			}
+
+			if (docType === "Purchase") {
+				if (mrp <= 0) {
+					$tr.find(".mrp-input").focus().select();
+					alert(`Row ${rowNo}: Enter MRP before saving purchase.`);
+					return false;
+				}
+			}
+
+			if (docType === "Sales" && mrp > 0 && rate > mrp) {
+				$tr.find(".rate-input").focus().select();
+				alert(`Row ${rowNo}: Rate cannot exceed MRP.`);
+				return false;
+			}
+		}
+
+		if (!hasSelectedRow) {
+			alert("Please add at least one item.");
+			$(".product-select").first().select2("open");
+			return false;
+		}
+
+		return true;
+	}
+
 	function saveInvoice() {
 	  if (isSaving) return;
 
@@ -1209,6 +1286,7 @@
 
 		  const d = {
 			ProductID: i(item.id, 0),
+			ProductName: item.text || "",
 
 			ActiveUnit: active,
 			Conversion: conv,
@@ -1260,7 +1338,7 @@
 		// 2) Header
 		const discountValue = n($("#txtTotalDiscount").val(), 0);
 		const customerId = $("#ddlCustomer").val();
-		const refNo = $("#txtRefNo").length ? $("#txtRefNo").val().trim() : null;
+		const refNo = docType === "Purchase" ? ($("#txtRefNo").val() || null) : null;
 		//const refDate = $("#txtRefDate").length ? $("#txtRefDate").val() : null;
 		 //const refDateRaw =  $("#txtRefDate").length ? $("#txtRefDate").val() : null;
 	    // Convert to ISO (important for ASP.NET model binding)
@@ -1273,7 +1351,7 @@
 		// const existingDocDate = '@Model.DocDate'
 		// ? new Date('@Model.DocDate').toISOString()
 		// : null;
-		const existingDocDate = '@Model.DocDate' || null;
+		const existingDocDate = @Html.Raw(Json.Serialize(Model.DocDate));
 		const header = {
 		  HeaderID: headerId,
 		  FYID: 0,

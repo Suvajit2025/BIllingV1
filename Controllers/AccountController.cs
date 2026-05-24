@@ -75,7 +75,7 @@ namespace ERPv1.Controllers
                 var authProperties = new AuthenticationProperties
                 {
                     IsPersistent = model.RememberMe,
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddHours(2) // Cookie life
+                    ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
                 };
 
                 await HttpContext.SignInAsync(

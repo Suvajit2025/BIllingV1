@@ -1,4 +1,4 @@
-﻿@using ERPv1.Models
+@using ERPv1.Models
 @model InvoicePrintVM
 @{
     Layout = null;
@@ -6,8 +6,48 @@
     var companyName = Context.Session.GetString("CompanyName") ?? "";
     var address = Context.Session.GetString("Address") ?? "";
     var phone = Context.Session.GetString("Telephone") ?? "";
-    var gstin = Context.Session.GetString("GSTIN") ?? "";
     var state = Context.Session.GetString("State") ?? "";
+
+    var items = Model.Items?.ToList() ?? new List<InvoicePrintItemVM>();
+    const int maxRowsPerHalfPage = 15;
+
+    var itemPages = items
+        .Select((item, index) => new { item, index })
+        .GroupBy(x => x.index / maxRowsPerHalfPage)
+        .Select(g => g.Select(x => x.item).ToList())
+        .ToList();
+
+    if (!itemPages.Any())
+    {
+        itemPages.Add(new List<InvoicePrintItemVM>());
+    }
+
+    var totalPages = itemPages.Count;
+}
+
+@functions {
+    private static string FormatWholeQtyWithUnit(string qtyWithUnit, decimal qty)
+    {
+        if (string.IsNullOrWhiteSpace(qtyWithUnit))
+        {
+            return qty > 0 ? qty.ToString("0") : "";
+        }
+
+        var parts = qtyWithUnit.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return "";
+        }
+
+        if (decimal.TryParse(parts[0], out var parsedQty))
+        {
+            return parts.Length > 1
+                ? $"{parsedQty:0} {parts[1]}"
+                : parsedQty.ToString("0");
+        }
+
+        return qtyWithUnit;
+    }
 }
 
 <!DOCTYPE html>
@@ -17,89 +57,211 @@
     <title>Invoice - @Model.BillNo</title>
 
     <style>
+        @@page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
         body {
-            font-family: Consolas, monospace;
-            font-size: 13px;
+            width: 210mm;
+            min-height: 297mm;
             margin: 0;
             padding: 0;
+            background: #f4f4f4;
+            color: #000;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 10.5px;
+            line-height: 1.2;
+        }
+
+        .toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px;
+            background: #fff;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .toolbar button {
+            border: 1px solid #222;
+            background: #222;
+            color: #fff;
+            padding: 7px 14px;
+            font: 600 13px Arial, sans-serif;
+            cursor: pointer;
+        }
+
+        .toolbar button.secondary {
+            background: #fff;
+            color: #222;
+        }
+
+        .print-sheet {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            background: #fff;
+        }
+
+        .half-page {
+            width: 210mm;
+            height: 148.5mm;
+            padding: 5mm 7mm 4mm;
+            overflow: hidden;
+            page-break-inside: avoid;
+            break-inside: avoid;
+            page-break-after: always;
+            break-after: page;
+        }
+
+        .half-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
         }
 
         .invoice-box {
-            width: 190mm;
-            margin: auto;
-            padding: 10mm;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            border: 1px solid #000;
+            padding: 3mm;
         }
 
         .header {
             text-align: center;
-            border-bottom: 2px solid #000;
-            padding-bottom: 6px;
+            border-bottom: 1px solid #000;
+            padding-bottom: 3px;
         }
 
-            .header h2 {
-                margin: 0;
-                font-size: 20px;
-                font-weight: bold;
-                letter-spacing: 1px;
-            }
+        .header h1 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: bold;
+            letter-spacing: 0;
+            line-height: 1.05;
+        }
 
-            .header p {
-                margin: 2px 0;
-            }
+        .header p {
+            margin: 1px 0;
+        }
+
+        .copy-info {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 3px;
+            font-size: 10px;
+        }
 
         .info-section {
-            margin-top: 10px;
-            margin-bottom: 10px;
+            margin: 4px 0;
         }
 
         .info-table {
             width: 100%;
+            border-collapse: collapse;
         }
 
-            .info-table td {
-                padding: 3px 0;
-            }
+        .info-table td {
+            padding: 1px 0;
+            vertical-align: top;
+        }
+
+        .items-wrap {
+            flex: 1 1 auto;
+            min-height: 0;
+        }
 
         .items-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 10px;
+            table-layout: fixed;
         }
 
-            .items-table th,
-            .items-table td {
-                border: 1px solid #000;
-                padding: 5px;
-                text-align: center;
-            }
+        .items-table th,
+        .items-table td {
+            border: 1px solid #000;
+            padding: 2px 3px;
+            text-align: center;
+            vertical-align: top;
+            overflow-wrap: anywhere;
+        }
 
-            .items-table th {
-                background: #f2f2f2;
-            }
+        .items-table th {
+            background: #f2f2f2;
+            font-weight: bold;
+        }
+
+        .col-sn {
+            width: 8mm;
+        }
+
+        .col-product {
+            width: 72mm;
+        }
+
+        .col-small {
+            width: 15mm;
+        }
+
+        .col-qty {
+            width: 20mm;
+        }
+
+        .col-money {
+            width: 18mm;
+        }
 
         .text-left {
-            text-align: left;
+            text-align: left !important;
         }
 
         .text-right {
+            text-align: right !important;
+        }
+
+        .bottom-section {
+            flex: 0 0 auto;
+            margin-top: 4px;
+        }
+
+        .page-footer {
+            margin-top: 4px;
+            text-align: center;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .continuation {
+            border: 1px solid #000;
+            padding: 3px 5px;
+            font-weight: bold;
             text-align: right;
         }
 
         .totals {
-            width: 35%;
-            float: right;
-            margin-top: 10px;
+            width: 43mm;
+            margin-left: auto;
         }
 
-            .totals table {
-                width: 100%;
-                border-collapse: collapse;
-            }
+        .totals table {
+            width: 100%;
+            border-collapse: collapse;
+        }
 
-            .totals td {
-                border: 1px solid #000;
-                padding: 5px;
-            }
+        .totals td {
+            border: 1px solid #000;
+            padding: 3px 4px;
+        }
 
         .grand-total {
             font-weight: bold;
@@ -107,136 +269,151 @@
         }
 
         .footer {
-            margin-top: 50px;
             display: flex;
             justify-content: space-between;
+            align-items: flex-end;
+            gap: 10px;
+            margin-top: 8px;
         }
 
         .signature {
             border-top: 1px solid #000;
-            width: 160px;
+            width: 38mm;
             text-align: center;
-            padding-top: 5px;
+            padding-top: 3px;
         }
 
         .note {
-            font-size: 11px;
+            font-size: 10px;
         }
 
         @@media print {
-            body
+            html,
+            body {
+                width: 210mm;
+                min-height: 297mm;
+                background: #fff;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
 
-        {
-            margin: 0;
-        }
+            .toolbar {
+                display: none;
+            }
 
-        .no-print {
-            display: none;
-        }
-
+            .print-sheet {
+                margin: 0;
+            }
         }
     </style>
 </head>
 
 <body>
-
-    <div class="no-print" style="text-align:center; margin:15px;">
-        <button onclick="window.print()">🖨 Print Invoice</button>
+    <div class="toolbar">
+        <button type="button" onclick="window.print()">Print Invoice</button>
+        <button type="button" class="secondary" onclick="window.print()">Save as PDF</button>
     </div>
 
-    <div class="invoice-box">
+    <main class="print-sheet">
+        @for (var pageIndex = 0; pageIndex < totalPages; pageIndex++)
+        {
+            var pageItems = itemPages[pageIndex];
+            var isLastPage = pageIndex == totalPages - 1;
 
-        <!-- COMPANY HEADER -->
-        <div class="header">
-            <h1>@companyName</h1>
-            <p>@address</p>
-            <p>Phone: @phone | State: @state</p>
-            <p></p>
-        </div>
+            <section class="half-page">
+                <div class="invoice-box">
+                    <div class="header">
+                        <h1>@companyName</h1>
+                        <p>@address</p>
+                        <p>Phone: @phone | State: @state</p>
+                        <div class="copy-info">
+                            <span><strong>Bill:</strong> @Model.BillNo</span>
+                            <span><strong>Date:</strong> @((Model.RefDate ?? Model.DocDate).ToString("dd-MMM-yyyy"))</span>
+                        </div>
+                    </div>
 
-        <!-- BILL INFO -->
-        <div class="info-section">
-            <table class="info-table">
-                <tr>
-                    <td><strong>Bill No:</strong> @Model.BillNo</td>
-                    <td class="text-right">
-                        <strong>Date:</strong> @Model.DocDate.ToString("dd-MMM-yyyy")
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="2">
-                        <strong>Customer:</strong> @Model.CustomerName
-                    </td>
-                </tr>
-            </table>
-        </div>
+                    <div class="info-section">
+                        <table class="info-table">
+                            <tr>
+                                <td><strong>Customer:</strong> @Model.CustomerName</td>
+                            </tr>
+                        </table>
+                    </div>
 
-        <!-- ITEMS -->
-        <table class="items-table">
-            <thead>
-                <tr>
-                    <th>SN</th>
-                    <th>Product</th>
-                    <th>Cs</th>
-                    <th>Ut</th>
-                    <th>Free</th>
-                    <th>MRP</th>
-                    <th>Rate</th>
-                    <th>Amount</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.Items != null && Model.Items.Any())
-                {
-                    foreach (var item in Model.Items)
-                    {
-                        <tr>
-                            <td>@item.SN</td>
-                            <td class="text-left">@item.ProductName</td>
-                            <td>
-                                @(item.PrimaryQty > 0 ? item.PrimaryQty.ToString("0.##") : "")
-                            </td>
+                    <div class="items-wrap">
+                        <table class="items-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-sn">SN</th>
+                                    <th class="col-product">Product</th>
+                                    <th class="col-qty">Cs</th>
+                                    <th class="col-qty">Ut</th>
+                                    <th class="col-small">Free</th>
+                                    <th class="col-money">MRP</th>
+                                    <th class="col-money">Rate</th>
+                                    <th class="col-money">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in pageItems)
+                                {
+                                    <tr>
+                                        <td>@item.SN</td>
+                                        <td class="text-left">@item.ProductName</td>
+                                        <td class="text-right">
+                                            @FormatWholeQtyWithUnit(item.PrimaryQtyWithUnit, item.PrimaryQty)
+                                        </td>
+                                        <td class="text-right">
+                                            @FormatWholeQtyWithUnit(item.SecondaryQtyWithUnit, item.SecondaryQty)
+                                        </td>
+                                        <td>@(item.FreeQty > 0 ? item.FreeQty.ToString("0.##") : "0")</td>
+                                        <td>@item.MRP.ToString("0.00")</td>
+                                        <td>@item.Rate.ToString("0.00")</td>
+                                        <td>@item.Amount.ToString("0.00")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
 
-                            <td>
-                                @(item.SecondaryQty > 0 ? item.SecondaryQty.ToString("0.##") : "")
-                            </td>
+                    <div class="bottom-section">
+                        @if (isLastPage)
+                        {
+                            <div class="totals">
+                                <table>
+                                    <tr>
+                                        <td>Round Off</td>
+                                        <td class="text-right">@(Model.RoundingOff >= 0 ? "+" : "-") Rs @Math.Abs(Model.RoundingOff).ToString("0.00")</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Discount</td>
+                                        <td class="text-right">Rs @Model.TotalDiscount.ToString("0.00")</td>
+                                    </tr>
+                                    <tr class="grand-total">
+                                        <td>Grand Total</td>
+                                        <td class="text-right">Rs @Model.GrandTotal.ToString("0.00")</td>
+                                    </tr>
+                                </table>
+                            </div>
 
-                            <td>
-                                @(item.FreeQty > 0 ? item.FreeQty.ToString("0.##") : "0")
-                            </td>
-                            <td>@item.MRP.ToString("0.00")</td>
-                            <td>@item.Rate.ToString("0.00")</td>
-                            <td>@item.Amount.ToString("0.00")</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
+                            <div class="footer">
+                                <div class="note">* Goods once sold will not be taken back.</div>
+                                <div class="signature">Authorized Signatory</div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="continuation">Continued..</div>
+                        }
 
-        <!-- TOTAL -->
-        <div class="totals">
-            <table>
-                <tr class="grand-total">
-                    <td>Grand Total</td>
-                    <td class="text-right">₹ @Model.GrandTotal.ToString("0.00")</td>
-                </tr>
-            </table>
-        </div>
-
-        <div style="clear: both;"></div>
-
-        <!-- FOOTER -->
-        <div class="footer">
-            <div class="note">
-                * Goods once sold will not be taken back.
-            </div>
-
-            <div class="signature">
-                Authorized Signatory
-            </div>
-        </div>
-
-    </div>
+                        <div class="page-footer">
+                           Page: @(pageIndex + 1) / @totalPages
+                        </div>
+                    </div>
+                </div>
+            </section>
+        }
+    </main>
 
     <script>
         window.onload = function () {
@@ -245,6 +422,5 @@
             }, 300);
         };
     </script>
-
 </body>
 </html>
